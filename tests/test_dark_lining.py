@@ -1,8 +1,12 @@
+import sys
 import unittest
+from pathlib import Path
 
 import numpy as np
 
-from rsi4tun.dark_lining import drop_dark_lining
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sam4tun" / "staggered"))
+
+from helpers.dark_lining import drop_dark_lining
 
 
 class DarkLiningTests(unittest.TestCase):

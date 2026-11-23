@@ -7,13 +7,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agents"))
+sys.path.insert(0, str(ROOT / "src"))
 
-import numpy as np
-
+from prior_agent.artifacts import diff_stage_products, write_arm_diff
 from prior_agent.client import parse_action
-from prior_agent.dikw import maybe_refit_1_1_proxy, maybe_refit_seam_proxy
-from prior_agent.loop import run_episode, seal_prediction
-from prior_agent.runner import filter_overrides, lining_guard, load_gt_labels, relay_output
+from prior_agent.experience import experience_path, load_all_experience_pages, render_experience_page
+from prior_agent.loop import load_prior_best, run_episode, seal_prediction
+from prior_agent.prompt import TRACKED_INSTRUCTIONS
+from prior_agent.runner import (
+    filter_overrides,
+    model_slug,
+    relay_output,
+    start_stage_from_overrides,
+)
+
+EXPERIENCE_PROSE = (
+    "Mechanism: Sparse lining from a tight mask.\n"
+    "Observable signature: Lining fraction low.\n"
+    "Intervention: Widen the mid radial mask.\n"
+    "Applicability: Current denoise pack below mid band.\n"
+    "Predicted response: Lining fraction rises.\n"
+    "Falsifier: Lining fraction stays flat.\n"
+)
 
 
 class PriorAgentTests(unittest.TestCase):
@@ -33,57 +48,65 @@ class PriorAgentTests(unittest.TestCase):
             "---\nalwaysApply: true\n---\n\nI pursue novelty through evidence.\n"
         )
         (root / "dikw/wisdom").mkdir(parents=True)
-        (root / "dikw/wisdom/staggered_tune_experience.md").write_text("# experience\n")
-        (root / "dikw/wisdom/sample_proxy.json").write_text(
+        grok_page = (
+            "# Staggered tune experience (grok)\n\n"
+            "## a45_a44_intensity_m1400\n\n"
+            "Intervention: overrides "
+            '`{"dark_lining_below": -1400, "ring_label_shifts": {"2": 1}, '
+            '"ring_theta_split": {"ring": 2, "source_label": 6, "theta": 12.4, '
+            '"below_label": 2, "at_or_above_label": 1}}`.\n'
+        )
+        opus_page = "# Staggered tune experience (opus)\n\n## seed\n\nMechanism: seed.\n"
+        (root / "dikw/wisdom/staggered_tune_experience_grok.md").write_text(grok_page)
+        (root / "dikw/wisdom/staggered_tune_experience_opus.md").write_text(opus_page)
+        (root / "dikw/wisdom/1_1_quality_proxy.json").write_text(
             json.dumps(
                 {
-                    "feature_ids": ["k_wedge", "angle_positive", "ab_rel_error", "proud_cut"],
-                    "centres": [0.0, 1.0, 0.0, 0.0],
-                    "scales": [1.0, 1.0, 1.0, 1.0],
-                    "weights": [0.01, 0.1, -0.01, 0.02],
-                    "intercept": 0.78,
+                    "proxy_id": "1_1_quality_v1",
+                    "status": "development_fit_pending",
+                    "fit_rows_digest": "seed",
+                    "n_rows": 0,
                 }
-            )
-        )
-        (root / "configs/families/staggered").mkdir(parents=True)
-        for name, body in {
-            "parameters_family.json": {"family_mode": "staggered"},
-            "parameters_sam.json": {"mirror_k_geometry": False, "AB_height": 3239.77, "angle": 7.52},
-            "parameters_denoising.json": {"mask_r_low": 2.32, "mask_r_high": 2.79, "smoothing_offset": -0.003},
-            "parameters_enhancing.json": {"window_size": 9},
-            "parameters_detecting.json": {},
-            "parameters_unfolding.json": {},
-        }.items():
-            (root / "configs/families/staggered" / name).write_text(json.dumps(body) + "\n")
-        base = root / "data/development/1-1/baseline"
-        (base / "evaluation").mkdir(parents=True)
-        (root / "data/scans").mkdir(parents=True)
-        (root / "data/scans/1-1.txt").write_text("0 0 0 2.75 0 0\n0 0 0 2.75 1 0\n")
-        (base / "only_label.csv").write_text("pred_labels,pred_rings\n0,-1\n1,-1\n")
-        (base / "final.csv").write_text("h,theta,r,pred\n0,0,2.75,0\n0,0,2.75,1\n")
-        (base / "evaluation/performance.md").write_text(
-            "\n".join(
-                [
-                    "# Performance Metrics for Tunnel baseline",
-                    "## Overall Metrics",
-                    "- Mean IoU (mIoU): 0.785",
-                    "## Per-class IoU",
-                    "- Background: 0.813",
-                    "- K-block: 0.716",
-                    "- B1-block: 0.859",
-                    "- A1-block: 0.799",
-                    "- A2-block: 0.624",
-                    "- A3-block: 0.815",
-                    "- B2-block: 0.872",
-                ]
             )
             + "\n"
         )
+        self.grok_experience = grok_page
+        self.opus_experience = opus_page
+        self.standing_quality = (root / "dikw/wisdom/1_1_quality_proxy.json").read_bytes()
+        (root / "configs/families/staggered").mkdir(parents=True)
+        for name, body in {
+            "parameters_family.json": {"family_mode": "staggered"},
+            "parameters_sam.json": {
+                "mirror_k_geometry": False,
+                "AB_height": 3239.77,
+                "angle": 7.52,
+            },
+            "parameters_denoising.json": {
+                "mask_r_low": 2.32,
+                "mask_r_high": 2.79,
+                "smoothing_offset": -0.003,
+            },
+            "parameters_enhancing.json": {"window_size": 9},
+            "parameters_detecting.json": {"binary_threshold": 127},
+            "parameters_unfolding.json": {"delta": 0.005},
+        }.items():
+            (root / "configs/families/staggered" / name).write_text(json.dumps(body) + "\n")
+        (root / "data/scans").mkdir(parents=True)
+        (root / "data/scans/1-1.txt").write_text("0 0 0 2.75 0 0\n0 0 0 2.75 1 0\n")
+        (root / "data/development/1-1/grok/tune").mkdir(parents=True)
+        (root / "data/development/1-1/grok/tune/marker.txt").write_text("archive\n")
 
-    def _write_metrics(self, run_dir: Path, miou: float, k: float = 0.720):
+    def _write_metrics(self, run_dir: Path, miou: float):
         eval_dir = run_dir / "evaluation"
         eval_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "only_label.csv").write_text("pred_labels,pred_rings\n0,-1\n1,-1\n")
+        (run_dir / "final.csv").write_text(
+            "h,theta,r,pred,pred_ring,intensity\n"
+            "0,0,2.75,0,-1,-100\n"
+            "0.1,0.2,2.76,1,0,-1200\n"
+            "0.2,0.4,2.74,1,0,-1100\n"
+            "0.3,0.6,2.80,2,1,-900\n"
+        )
         (eval_dir / "performance.md").write_text(
             "\n".join(
                 [
@@ -92,7 +115,7 @@ class PriorAgentTests(unittest.TestCase):
                     f"- Mean IoU (mIoU): {miou:.3f}",
                     "## Per-class IoU",
                     "- Background: 0.820",
-                    f"- K-block: {k:.3f}",
+                    "- K-block: 0.720",
                     "- B1-block: 0.860",
                     "- A1-block: 0.800",
                     "- A2-block: 0.630",
@@ -103,493 +126,788 @@ class PriorAgentTests(unittest.TestCase):
             + "\n"
         )
 
+    def _fake_full(self, root, tune_root, name, params_dir, scan_path, subset_id):
+        self.runner_called_after_prediction.append(
+            (tune_root / f"{name}_PREDICTION.md").is_file()
+        )
+        dest = tune_root / name
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / "state.pkl").write_bytes(b"state")
+        for fname in (
+            "unwrapped.csv",
+            "denoised.csv",
+            "enhanced.csv",
+            "initial_points.csv",
+        ):
+            (dest / fname).write_text("a\n1\n")
+        (dest / "depth_map.npy").write_bytes(b"")
+        import numpy as np
+
+        np.save(dest / "depth_map.npy", np.zeros((2, 2)))
+        self._write_metrics(dest, 0.850)
+        return dest
+
+    def _fake_replay(
+        self,
+        root,
+        tune_root,
+        name,
+        source_arm,
+        params_dir,
+        scan_path,
+        subset_id,
+        start_stage,
+    ):
+        self.runner_called_after_prediction.append(
+            (tune_root / f"{name}_PREDICTION.md").is_file()
+        )
+        self.calls.append({"name": name, "source": source_arm, "start_stage": start_stage})
+        source = tune_root / source_arm
+        dest = tune_root / name
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(source, dest)
+        miou = 0.910 if "rise" in name else 0.840
+        self._write_metrics(dest, miou)
+        if start_stage <= 2:
+            (dest / "denoised.csv").write_text("a\n2\n")
+        if start_stage <= 5:
+            (dest / "final.csv").write_text(
+                "h,theta,r,pred,pred_ring,intensity\n"
+                "0,0,2.75,0,-1,-1000\n"
+                "0,1,2.76,2,2,-1500\n"
+            )
+        return dest
+
     def test_chat_context_stays_one_turn(self):
-        actions = [
-            {
-                "action": "full_run",
-                "name": "t01_mirror",
-                "predicted_miou": 0.800,
-                "rationale": "UNIQUE_RATIONALE_SHOULD_NOT_ECHO",
-                "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-            },
-            {
-                "action": "stop",
-                "name": "done",
-                "predicted_miou": 0.800,
-                "rationale": "stop",
-                "stop_reason": "budget",
-            },
+        replies = [
+            json.dumps(
+                {
+                    "action": "full_run",
+                    "name": "a01",
+                    "rationale": "start",
+                    "predicted_miou": 0.85,
+                    "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
+                }
+            ),
+            json.dumps(
+                {
+                    "action": "replay",
+                    "name": "a02_rise",
+                    "rationale": "proud",
+                    "predicted_miou": 0.91,
+                    "source_arm": "a01",
+                    "overrides": {
+                        "parameters_sam.json": {
+                            "proud_residual_mm": 5,
+                            "proud_radius_m": 0.1,
+                        }
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "action": "stop",
+                    "name": "done",
+                    "rationale": "target",
+                    "predicted_miou": 0.91,
+                    "stop_reason": "reached",
+                }
+            ),
         ]
         seen = []
 
         def chat(messages):
             seen.append(messages)
-            return json.dumps(actions.pop(0))
+            return replies[len(seen) - 1]
 
-        def run_full(root, tune_root, arm_name, params_dir, scan_path, subset_id):
-            run_dir = tune_root / arm_name
-            self._write_metrics(run_dir, 0.800)
-            return run_dir
+        def chat_all(messages):
+            if any("Write Mechanism" in m.get("content", "") for m in messages):
+                return EXPERIENCE_PROSE
+            return chat(messages)
 
-        run_episode(
+        summary = run_episode(
             self.root,
-            tunnel_id="1-1",
-            target=0.9,
-            max_full_runs=2,
-            chat=chat,
-            run_full=run_full,
-            run_proud=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no proud")),
+            model_id="opus",
+            chat=chat_all,
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
         )
-        self.assertGreaterEqual(len(seen), 2)
+        self.assertTrue(summary["reached_target"])
+        self.assertEqual(summary["best"]["mIoU"], 0.91)
         for messages in seen:
-            self.assertLessEqual(len(messages), 2)
-        second = "\n".join(item["content"] for item in seen[1])
-        self.assertNotIn("UNIQUE_RATIONALE_SHOULD_NOT_ECHO", second)
+            self.assertEqual(messages[0]["role"], "system")
+            self.assertIn("Loaded tune experience:", messages[0]["content"])
+            self.assertIn("a45_a44_intensity_m1400", messages[0]["content"])
+            self.assertIn("Staggered tune experience (opus)", messages[0]["content"])
+            self.assertNotIn("intensity_floor", messages[0]["content"])
+            self.assertEqual(len(messages), 2)
 
-    def test_gt_labels_read_one_column(self):
-        labels = load_gt_labels(self.root / "data/scans/1-1.txt")
-        self.assertEqual(labels.tolist(), [0, 1])
+    def _action_or_prose(self, replies):
+        def chat(messages):
+            if "Write Mechanism" in messages[-1]["content"]:
+                return EXPERIENCE_PROSE
+            return next(replies)
 
-    def test_relay_output_keeps_only_the_tail(self):
-        import io
-
-        short = io.BytesIO(b"hi\n")
-        short_dest = io.BytesIO()
-        relay_output(short, short_dest, max_bytes=64)
-        self.assertEqual(short_dest.getvalue(), b"hi\n")
-
-        long = io.BytesIO(b"abcdefghij")
-        long_dest = io.BytesIO()
-        relay_output(long, long_dest, max_bytes=4)
-        body = long_dest.getvalue()
-        self.assertTrue(body.endswith(b"ghij"))
-        self.assertIn(b"dropped", body)
-        self.assertLess(len(body), 80)
-
-    def test_parse_action_strips_fence(self):
-        text = '```json\n{"action": "stop", "predicted_miou": 0.8, "rationale": "done"}\n```'
-        action = parse_action(text)
-        self.assertEqual(action["action"], "stop")
-
-    def test_filter_rejects_unknown_key(self):
-        with self.assertRaises(ValueError):
-            filter_overrides({"parameters_sam.json": {"unknown": 1}})
+        return chat
 
     def test_prediction_sealed_before_runner(self):
-        actions = [
-            {
-                "action": "full_run",
-                "name": "t01_mirror",
-                "predicted_miou": 0.800,
-                "rationale": "mirror",
-                "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-            },
-            {
-                "action": "stop",
-                "name": "done",
-                "predicted_miou": 0.800,
-                "rationale": "stop",
-                "stop_reason": "budget",
-            },
-        ]
-
-        def chat(_messages):
-            return json.dumps(actions.pop(0))
-
-        def run_full(root, tune_root, arm_name, params_dir, scan_path, subset_id):
-            pred = tune_root / f"{arm_name}_PREDICTION.md"
-            self.runner_called_after_prediction.append(pred.is_file())
-            run_dir = tune_root / arm_name
-            self._write_metrics(run_dir, 0.800)
-            return run_dir
-
-        summary = run_episode(
-            self.root,
-            tunnel_id="1-1",
-            target=0.9,
-            max_full_runs=2,
-            chat=chat,
-            run_full=run_full,
-            run_proud=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no proud")),
+        replies = iter(
+            [
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "stop",
+                        "name": "done",
+                        "rationale": "stop",
+                        "predicted_miou": 0.85,
+                    }
+                ),
+            ]
         )
-        self.assertEqual(self.runner_called_after_prediction, [True])
-        self.assertEqual(summary["full_runs"], 1)
-        self.assertFalse(summary["reached_target"])
-        tune = self.root / "data/development/1-1/tune"
-        self.assertTrue((tune / "t01_mirror_PREDICTION.md").is_file())
-        self.assertTrue((tune / "t01_mirror_result.json").is_file())
-        self.assertTrue((tune / "t01_mirror" / "evaluation" / "performance.md").is_file())
-        self.assertFalse((tune / "t01_mirror" / "baseline").exists())
-
-    def test_lining_guard_failure_recorded(self):
-        classes = {
-            "K-block": 0.600,
-            "B1-block": 0.860,
-            "A1-block": 0.800,
-            "A2-block": 0.630,
-            "A3-block": 0.820,
-            "B2-block": 0.870,
-        }
-        base = {
-            "K-block": 0.716,
-            "B1-block": 0.859,
-            "A1-block": 0.799,
-            "A2-block": 0.624,
-            "A3-block": 0.815,
-            "B2-block": 0.872,
-        }
-        ok, fails = lining_guard(classes, base)
-        self.assertFalse(ok)
-        self.assertTrue(any(item.startswith("K-block") for item in fails))
-
-        actions = [
-            {
-                "action": "full_run",
-                "name": "t01_bad",
-                "predicted_miou": 0.900,
-                "rationale": "bad",
-                "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-            },
-            {
-                "action": "stop",
-                "name": "done",
-                "predicted_miou": 0.785,
-                "rationale": "stop",
-            },
-        ]
-
-        def chat(_messages):
-            return json.dumps(actions.pop(0))
-
-        def run_full(root, tune_root, arm_name, params_dir, scan_path, subset_id):
-            run_dir = tune_root / arm_name
-            self._write_metrics(run_dir, 0.790, k=0.600)
-            return run_dir
-
-        summary = run_episode(
-            self.root,
-            chat=chat,
-            run_full=run_full,
-            run_proud=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no proud")),
-        )
-        self.assertFalse(summary["history"][0]["guard_ok"])
-        knowledge = (self.root / "dikw/information/research_notes/1_1_tune.md").read_text()
-        self.assertIn("Lining guard passed: False", knowledge)
-
-    def test_resume_keeps_completed_arms(self):
-        tune = self.root / "data/development/1-1/tune"
-        tune.mkdir(parents=True)
-        arm = tune / "a01_mirror_k"
-        self._write_metrics(arm, 0.796, k=0.797)
-        (tune / "a01_mirror_k_PREDICTION.md").write_text(
-            json.dumps(
-                {
-                    "action": "full_run",
-                    "name": "a01_mirror_k",
-                    "predicted_miou": 0.797,
-                    "rationale": "mirror",
-                    "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-                }
-            )
-            + "\n"
-        )
-        (tune / "a01_mirror_k_result.json").write_text(
-            json.dumps(
-                {
-                    "name": "a01_mirror_k",
-                    "action": "full_run",
-                    "predicted_miou": 0.797,
-                    "mIoU": 0.796,
-                    "spill": 10,
-                    "guard_ok": True,
-                    "guard_fails": [],
-                    "prediction_held": True,
-                    "classes": {
-                        "Background": 0.803,
-                        "K-block": 0.797,
-                        "B1-block": 0.863,
-                        "A1-block": 0.790,
-                        "A2-block": 0.622,
-                        "A3-block": 0.815,
-                        "B2-block": 0.879,
-                    },
-                }
-            )
-            + "\n"
-        )
-        (tune / "a02_mirror_proud_PREDICTION.md").write_text(
-            json.dumps(
-                {
-                    "action": "proud_replay",
-                    "name": "a02_mirror_proud",
-                    "predicted_miou": 0.799,
-                    "rationale": "proud",
-                    "source_arm": "a01_mirror_k",
-                }
-            )
-            + "\n"
-        )
-        (tune / "a02_mirror_proud").mkdir()
-        actions = [
-            {
-                "action": "full_run",
-                "name": "a01_mirror_k",
-                "predicted_miou": 0.797,
-                "rationale": "repeat",
-                "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-            },
-            {
-                "action": "stop",
-                "name": "done",
-                "predicted_miou": 0.796,
-                "rationale": "stop",
-            },
-        ]
-        run_calls = []
-
-        def chat(_messages):
-            return json.dumps(actions.pop(0))
-
-        def run_full(root, tune_root, arm_name, params_dir, scan_path, subset_id):
-            run_calls.append(arm_name)
-            run_dir = tune_root / arm_name
-            self._write_metrics(run_dir, 0.850)
-            return run_dir
-
-        summary = run_episode(
-            self.root,
-            chat=chat,
-            run_full=run_full,
-            run_proud=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no proud")),
-        )
-        self.assertEqual(run_calls, [])
-        self.assertEqual(summary["full_runs"], 1)
-        self.assertEqual(summary["best"]["name"], "a01_mirror_k")
-        self.assertEqual(summary["history"][0]["name"], "a01_mirror_k")
-        self.assertFalse((tune / "a02_mirror_proud_PREDICTION.md").exists())
-        self.assertFalse((tune / "a02_mirror_proud").exists())
-
-    def test_sample_proxy_not_rewritten(self):
-        sample_path = self.root / "dikw/wisdom/sample_proxy.json"
-        before = sample_path.read_text()
-        actions = [
-            {
-                "action": "full_run",
-                "name": "t01_mirror",
-                "predicted_miou": 0.800,
-                "rationale": "mirror",
-                "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-            },
-            {
-                "action": "stop",
-                "name": "done",
-                "predicted_miou": 0.800,
-                "rationale": "stop",
-            },
-        ]
-
-        def chat(_messages):
-            return json.dumps(actions.pop(0))
-
-        def run_full(root, tune_root, arm_name, params_dir, scan_path, subset_id):
-            run_dir = tune_root / arm_name
-            self._write_metrics(run_dir, 0.900)
-            return run_dir
 
         run_episode(
             self.root,
-            chat=chat,
-            run_full=run_full,
-            run_proud=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no proud")),
+            model_id="opus",
+            target=0.99,
+            max_full_runs=1,
+            chat=self._action_or_prose(replies),
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
         )
-        self.assertEqual(sample_path.read_text(), before)
-        self.assertTrue((self.root / "dikw/wisdom/1_1_proxy.json").is_file())
+        self.assertTrue(all(self.runner_called_after_prediction))
 
-    def _write_seam_arm(self, tune: Path, name: str = "a13_a08_proud_radius_007"):
-        arm = tune / name
-        arm.mkdir(parents=True)
-        short = np.ones((30, 50), dtype=bool)
-        full = np.ones((100, 50), dtype=bool)
-
-        def item(block, mask, score, pos, neg, left_top):
-            return {
-                "block": block,
-                "mask": mask[None],
-                "score": np.array([score]),
-                "labels": np.array([1] * pos + [0] * neg),
-                "points": np.zeros((pos + neg, 2)),
-                "left_top": left_top,
-                "logit": np.zeros((256, 256)),
-                "cropped_image": np.zeros((*mask.shape, 3), dtype=np.uint8),
-            }
-
-        results = [
+    def test_disallowed_override_is_retried(self):
+        replies = iter(
             [
-                item("A2", short, 0.99, 11, 10, (0.0, 0.0)),
-                item("K", full, 0.65, 16, 24, (0.0, 40.0)),
-            ],
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_bad",
+                        "rationale": "bad key",
+                        "predicted_miou": 0.86,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_sam.json": {"proud_drop_enabled": True}
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_rise",
+                        "rationale": "proud",
+                        "predicted_miou": 0.91,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_sam.json": {"proud_residual_mm": 5}
+                        },
+                    }
+                ),
+            ]
+        )
+        summary = run_episode(
+            self.root,
+            model_id="opus",
+            target=0.9,
+            max_full_runs=3,
+            chat=self._action_or_prose(replies),
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        names = [entry["name"] for entry in summary["history"] if "mIoU" in entry]
+        self.assertIn("a01", names)
+        self.assertIn("a02_rise", names)
+        self.assertNotIn("a02_bad", names)
+
+    def test_pipeline_failure_is_retried(self):
+        replies = iter(
             [
-                item("A2", full, 0.90, 56, 40, (60.0, 20.0)),
-                item("K", full, 0.95, 16, 24, (60.0, 40.0)),
-            ],
-        ]
-        with (arm / "results.pkl").open("wb") as handle:
-            import pickle
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_fail",
+                        "rationale": "bad split",
+                        "predicted_miou": 0.86,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_sam.json": {"proud_residual_mm": 5}
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_rise",
+                        "rationale": "continue",
+                        "predicted_miou": 0.91,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_sam.json": {"proud_residual_mm": 5}
+                        },
+                    }
+                ),
+            ]
+        )
+        notices = []
+        fail_once = {"done": False}
 
-            pickle.dump(results, handle)
-        np.save(arm / "depth_map.npy", np.ones((120, 120), dtype=np.float32))
-        (arm / "state.pkl").write_bytes(b"state")
-        self._write_metrics(arm, 0.849)
-        return arm
-
-    def test_seam_gate_rejects_non_wrap_action(self):
-        tune = self.root / "data/development/1-1/tune"
-        tune.mkdir(parents=True)
-        self._write_seam_arm(tune)
-        seen = []
-        actions = [
-            {
-                "action": "full_run",
-                "name": "bad_full",
-                "predicted_miou": 0.860,
-                "rationale": "ignore seam",
-                "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-            },
-            {
-                "action": "sam_replay",
-                "name": "a40_wrap",
-                "source_arm": "a13_a08_proud_radius_007",
-                "predicted_miou": 0.870,
-                "predicted_border_area_ratio": 0.9,
-                "predicted_hold": {"interior_area": True, "complete_low_score": True},
-                "rationale": "wrap",
-                "overrides": {"parameters_sam.json": {"wrap_theta": True}},
-            },
-            {
-                "action": "stop",
-                "name": "done",
-                "predicted_miou": 0.870,
-                "rationale": "stop",
-            },
-        ]
+        def run_replay(*args, **kwargs):
+            if not fail_once["done"]:
+                fail_once["done"] = True
+                raise RuntimeError("sam_failed")
+            return self._fake_replay(*args, **kwargs)
 
         def chat(messages):
-            seen.append(json.loads(messages[1]["content"]))
-            return json.dumps(actions.pop(0))
-
-        def run_sam(root, tune_root, arm_name, source_arm, params_dir, scan_path, subset_id):
-            run_dir = tune_root / arm_name
-            run_dir.mkdir(parents=True, exist_ok=True)
-            full = np.ones((100, 50), dtype=bool)
-            results = [
-                [
-                    {
-                        "block": "A2",
-                        "mask": full[None],
-                        "score": np.array([0.90]),
-                        "labels": np.array([1] * 56 + [0] * 40),
-                        "points": np.zeros((96, 2)),
-                        "left_top": (10.0, 20.0),
-                        "logit": np.zeros((256, 256)),
-                        "cropped_image": np.zeros((100, 50, 3), dtype=np.uint8),
-                    }
-                ]
-            ]
-            import pickle
-
-            with (run_dir / "results.pkl").open("wb") as handle:
-                pickle.dump(results, handle)
-            np.save(run_dir / "depth_map.npy", np.ones((120, 120), dtype=np.float32))
-            self._write_metrics(run_dir, 0.870)
-            return run_dir
+            content = messages[-1]["content"]
+            if "Write Mechanism" in content:
+                return EXPERIENCE_PROSE
+            payload = json.loads(content)
+            if payload.get("notice"):
+                notices.append(payload["notice"])
+            return next(replies)
 
         summary = run_episode(
             self.root,
+            model_id="opus",
+            target=0.9,
+            max_full_runs=3,
             chat=chat,
-            run_full=lambda *a, **k: (_ for _ in ()).throw(AssertionError("no full")),
-            run_proud=lambda *a, **k: (_ for _ in ()).throw(AssertionError("no proud")),
-            run_sam=run_sam,
+            run_full=self._fake_full,
+            run_replay=run_replay,
         )
-        self.assertTrue(any(item.get("notice", {}).get("error") == "seam_requires_wrap_theta" for item in seen))
-        self.assertEqual(summary["best"]["name"], "a40_wrap")
-        self.assertTrue((self.root / "dikw/wisdom/1_1_proxy_seam.json").is_file())
-
-    def test_sam_replay_requires_sealed_fields(self):
-        path = self.root / "pred.json"
-        with self.assertRaisesRegex(ValueError, "prediction_missing:predicted_border_area_ratio"):
-            seal_prediction(
-                path,
-                {
-                    "action": "sam_replay",
-                    "predicted_miou": 0.87,
-                    "rationale": "wrap",
-                    "source_arm": "a13",
-                },
-            )
-
-    def test_seam_proxy_skips_when_miou_flat(self):
-        rows = [
-            {
-                "run_id": "baseline",
-                "features": {
-                    "k_wedge": 0.0,
-                    "angle_positive": 1.0,
-                    "ab_rel_error": 0.0,
-                    "proud_cut": 0.0,
-                    "border_area_ratio": 0.3,
-                },
-                "miou": 0.849,
-                "is_baseline": True,
-            },
-            {
-                "run_id": "wrap",
-                "features": {
-                    "k_wedge": 1.0,
-                    "angle_positive": 1.0,
-                    "ab_rel_error": 0.0,
-                    "proud_cut": 1.0,
-                    "border_area_ratio": 0.95,
-                },
-                "miou": 0.850,
-                "is_baseline": False,
-            },
-        ]
-        out = maybe_refit_seam_proxy(
-            self.root / "dikw/wisdom",
-            rows,
-            border_area_ratio=0.95,
-            baseline_miou=0.849,
-            latest_miou=0.850,
+        self.assertTrue(
+            any(str(n.get("error", "")).startswith("pipeline_failed:") for n in notices)
         )
-        self.assertIsNone(out)
-        self.assertFalse((self.root / "dikw/wisdom/1_1_proxy_seam.json").is_file())
+        self.assertTrue(summary["reached_target"])
+        self.assertIn("a02_rise", [entry["name"] for entry in summary["history"]])
+        self.assertNotIn(
+            "a02_fail",
+            [entry["name"] for entry in summary["history"] if "mIoU" in entry],
+        )
 
-    def test_short_episode_does_not_replace_archive_proxy(self):
-        wisdom = self.root / "dikw/wisdom"
-        archive = wisdom / "1_1_proxy.json"
-        archive.write_text(json.dumps({"n_rows": 46, "proxy_id": "1_1_tune_v2"}) + "\n")
-        out = maybe_refit_1_1_proxy(
-            wisdom,
-            wisdom / "sample_proxy.json",
+    def test_tracked_instructions_are_workflow_only(self):
+        self.assertIn("mask_r_low", TRACKED_INSTRUCTIONS)
+        self.assertIn("mask_r_high", TRACKED_INSTRUCTIONS)
+        self.assertIn("parameters_denoising.json", TRACKED_INSTRUCTIONS)
+        self.assertIn("angle", TRACKED_INSTRUCTIONS)
+        self.assertNotIn("intensity_floor", TRACKED_INSTRUCTIONS)
+        self.assertNotIn(
+            "set it to the arm quality intensity_floor",
+            TRACKED_INSTRUCTIONS,
+        )
+        self.assertNotIn("apply a mechanism only as that loaded page states it", TRACKED_INSTRUCTIONS)
+        self.assertNotIn("Keep testing a different mechanism", TRACKED_INSTRUCTIONS)
+
+    def test_stop_rejected_while_budget_remains(self):
+        replies = iter(
             [
-                {
-                    "run_id": "a01",
-                    "features": {
-                        "k_wedge": 1.0,
-                        "angle_positive": 1.0,
-                        "ab_rel_error": 0.0,
-                        "proud_cut": 1.0,
-                    },
-                    "miou": 0.8,
-                }
-            ],
-            {
-                "k_wedge": 1.0,
-                "angle_positive": 1.0,
-                "ab_rel_error": 0.0,
-                "proud_cut": 1.0,
-            },
-            0.8,
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "stop",
+                        "name": "early_stop",
+                        "rationale": "done",
+                        "predicted_miou": 0.85,
+                        "stop_reason": "tired",
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_rise",
+                        "rationale": "continue",
+                        "predicted_miou": 0.91,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_sam.json": {"proud_residual_mm": 5}
+                        },
+                    }
+                ),
+            ]
         )
-        self.assertIsNone(out)
-        self.assertEqual(json.loads(archive.read_text())["proxy_id"], "1_1_tune_v2")
+        notices = []
+
+        def chat(messages):
+            content = messages[-1]["content"]
+            if "Write Mechanism" in content:
+                return EXPERIENCE_PROSE
+            payload = json.loads(content)
+            if payload.get("notice"):
+                notices.append(payload["notice"])
+            return next(replies)
+
+        summary = run_episode(
+            self.root,
+            model_id="opus",
+            target=0.9,
+            max_full_runs=3,
+            chat=chat,
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        self.assertTrue(
+            any(n.get("error") == "stop_rejected_budget_remaining" for n in notices)
+        )
+        self.assertTrue(summary["reached_target"])
+        self.assertEqual(summary["best"]["name"], "a02_rise")
+        self.assertNotIn(
+            "early_stop",
+            [entry["name"] for entry in summary["history"]],
+        )
+
+    def test_start_stage_from_overrides(self):
+        self.assertEqual(
+            start_stage_from_overrides(
+                {"parameters_denoising.json": {"mask_r_low": 2.72}}
+            ),
+            2,
+        )
+        self.assertEqual(
+            start_stage_from_overrides(
+                {"parameters_detecting.json": {"binary_threshold": 100}}
+            ),
+            4,
+        )
+        self.assertEqual(
+            start_stage_from_overrides(
+                {"parameters_sam.json": {"proud_residual_mm": 5}}
+            ),
+            5,
+        )
+        self.assertEqual(
+            start_stage_from_overrides(
+                {"parameters_unfolding.json": {"delta": 0.01}}
+            ),
+            1,
+        )
+        with self.assertRaises(ValueError):
+            filter_overrides({"parameters_sam.json": {"batch_size": 10}})
+        with self.assertRaises(ValueError):
+            filter_overrides({"parameters_sam.json": {"not_a_real_key": 1}})
+
+    def test_first_changed_stage(self):
+        parent = self.tmp / "parent"
+        child = self.tmp / "child"
+        parent.mkdir()
+        child.mkdir()
+        for name in ("unwrapped.csv", "denoised.csv", "enhanced.csv", "initial_points.csv"):
+            (parent / name).write_text("a\n1\n")
+            (child / name).write_text("a\n1\n")
+        import numpy as np
+
+        np.save(parent / "depth_map.npy", np.zeros((2, 2)))
+        np.save(child / "depth_map.npy", np.zeros((2, 2)))
+        (parent / "final.csv").write_text("pred,pred_ring\n1,0\n2,0\n")
+        (child / "final.csv").write_text("pred,pred_ring\n1,0\n3,0\n")
+        report = diff_stage_products(parent, child)
+        self.assertEqual(report["first_changed_stage"], 5)
+
+        (child / "denoised.csv").write_text("a\n2\n")
+        report = diff_stage_products(parent, child)
+        self.assertEqual(report["first_changed_stage"], 2)
+
+    def test_replay_uses_start_stage(self):
+        replies = iter(
+            [
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_denoise_rise",
+                        "rationale": "mask",
+                        "predicted_miou": 0.91,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_denoising.json": {
+                                "mask_r_low": 2.72,
+                                "mask_r_high": 2.78,
+                            }
+                        },
+                    }
+                ),
+            ]
+        )
+
+        def chat(messages):
+            content = messages[-1]["content"]
+            if "Write Mechanism" in content:
+                return EXPERIENCE_PROSE
+            return next(replies)
+
+        run_episode(
+            self.root,
+            model_id="opus",
+            target=0.9,
+            max_full_runs=3,
+            chat=chat,
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        self.assertEqual(self.calls[0]["start_stage"], 2)
+
+    def test_stops_at_target(self):
+        replies = iter(
+            [
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_rise",
+                        "rationale": "rise",
+                        "predicted_miou": 0.91,
+                        "source_arm": "a01",
+                        "overrides": {"parameters_sam.json": {"proud_residual_mm": 5}},
+                    }
+                ),
+            ]
+        )
+
+        summary = run_episode(
+            self.root,
+            model_id="opus",
+            target=0.9,
+            chat=self._action_or_prose(replies),
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        self.assertTrue(summary["reached_target"])
+        self.assertGreaterEqual(summary["best"]["mIoU"], 0.9)
+
+    def test_model_paths_and_standing_files_untouched(self):
+        replies = iter(
+            [
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "stop",
+                        "name": "done",
+                        "rationale": "stop",
+                        "predicted_miou": 0.85,
+                    }
+                ),
+            ]
+        )
+        writer_prompts = []
+
+        def chat(messages):
+            if "Write Mechanism" in messages[-1]["content"]:
+                writer_prompts.append(messages[-1]["content"])
+                return EXPERIENCE_PROSE
+            return next(replies)
+
+        summary = run_episode(
+            self.root,
+            model_id="opus",
+            target=0.99,
+            max_full_runs=1,
+            chat=chat,
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        tune = self.root / "data/development/1-1/opus/tune"
+        self.assertTrue(tune.is_dir())
+        self.assertEqual(Path(summary["tune_root"]), tune)
+        page = experience_path(self.root, "opus")
+        self.assertTrue(page.is_file())
+        self.assertEqual(page.name, "staggered_tune_experience_opus.md")
+        text = page.read_text()
+        self.assertIn("opus", text)
+        self.assertIn("Falsifier:", text)
+        result = json.loads(
+            (tune / "a01_result.json").read_text()
+        )
+        self.assertIn("quality", result)
+        self.assertIn("features", result["quality"])
+        self.assertIn("safeguards", result["quality"])
+        self.assertIn("surface_support", result["quality"]["safeguards"])
+        self.assertIn("Quality measurement", text)
+        self.assertTrue(writer_prompts)
+        self.assertIn("Loaded experience pages:", writer_prompts[0])
+        self.assertIn("a45_a44_intensity_m1400", writer_prompts[0])
+        self.assertEqual(
+            (self.root / "dikw/wisdom/staggered_tune_experience_grok.md").read_text(),
+            self.grok_experience,
+        )
+        self.assertFalse(
+            (self.root / "dikw/wisdom/staggered_tune_experience.md").exists()
+        )
+        self.assertEqual(
+            (self.root / "dikw/wisdom/1_1_quality_proxy.json").read_bytes(),
+            self.standing_quality,
+        )
+        self.assertFalse((self.root / "data/development/1-1/tune").exists())
+        self.assertEqual(
+            (self.root / "data/development/1-1/grok/tune/marker.txt").read_text(),
+            "archive\n",
+        )
+
+    def test_kept_arm_shares_quality_with_evidence_and_page(self):
+        replies = iter(
+            [
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_rise",
+                        "rationale": "proud cut",
+                        "predicted_miou": 0.91,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_sam.json": {
+                                "proud_residual_mm": 5,
+                                "proud_radius_m": 0.1,
+                            }
+                        },
+                    }
+                ),
+            ]
+        )
+        evidence_turns = []
+
+        def chat(messages):
+            content = messages[-1]["content"]
+            if "Write Mechanism" in content:
+                return EXPERIENCE_PROSE
+            evidence_turns.append(json.loads(content))
+            return next(replies)
+
+        summary = run_episode(
+            self.root,
+            model_id="opus",
+            target=0.9,
+            chat=chat,
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        self.assertTrue(summary["reached_target"])
+        self.assertEqual(summary["best"]["name"], "a02_rise")
+        self.assertGreater(summary["best"]["mIoU"], 0.85)
+        self.assertEqual(len(evidence_turns), 2)
+        first = evidence_turns[1]["history"][0]
+        self.assertTrue(first["kept"])
+        self.assertIn("quality", first)
+        self.assertIn("surface_support", first["quality"]["safeguards"])
+        page = experience_path(self.root, "opus").read_text()
+        self.assertIn("a02_rise", page)
+        self.assertIn("surface_support", page)
+        a01 = json.loads(
+            (self.root / "data/development/1-1/opus/tune/a01_result.json").read_text()
+        )
+        self.assertIn(
+            json.dumps(a01["quality"], sort_keys=True),
+            page,
+        )
+        self.assertEqual(
+            (self.root / "dikw/wisdom/staggered_tune_experience_grok.md").read_text(),
+            self.grok_experience,
+        )
+        self.assertIn("prior_best", evidence_turns[0])
+
+    def test_load_all_experience_and_prior_best(self):
+        grok_tune = self.root / "data/development/1-1/grok/tune"
+        grok_tune.mkdir(parents=True, exist_ok=True)
+        (grok_tune / "a45_a44_intensity_m1400_result.json").write_text(
+            json.dumps(
+                {
+                    "name": "a45_a44_intensity_m1400",
+                    "mIoU": 0.917,
+                    "classes": {"A2-block": 0.88},
+                    "dark_lining_below": -1400,
+                    "ring_label_shifts": {"2": 1},
+                    "ring_theta_split": {
+                        "ring": 2,
+                        "source_label": 6,
+                        "theta": 12.4,
+                        "below_label": 2,
+                        "at_or_above_label": 1,
+                    },
+                }
+            )
+            + "\n"
+        )
+        (grok_tune / "low_result.json").write_text(
+            json.dumps({"name": "low", "mIoU": 0.5, "kept": True}) + "\n"
+        )
+        opus_tune = self.root / "data/development/1-1/opus/tune"
+        opus_tune.mkdir(parents=True, exist_ok=True)
+        (opus_tune / "best_result.json").write_text(
+            json.dumps({"name": "best", "mIoU": 0.846, "kept": True}) + "\n"
+        )
+        (opus_tune / "higher_unkept_result.json").write_text(
+            json.dumps({"name": "higher_unkept", "mIoU": 0.85, "kept": False}) + "\n"
+        )
+        pages = load_all_experience_pages(self.root)
+        self.assertIn("a45_a44_intensity_m1400", pages)
+        self.assertIn("Staggered tune experience (opus)", pages)
+        prior = load_prior_best(self.root, "1-1")
+        by_model = {row["model"]: row for row in prior}
+        self.assertEqual(by_model["grok"]["name"], "a45_a44_intensity_m1400")
+        self.assertEqual(by_model["grok"]["mIoU"], 0.917)
+        self.assertEqual(by_model["grok"]["knobs"]["dark_lining_below"], -1400)
+        self.assertEqual(by_model["opus"]["name"], "higher_unkept")
+        self.assertEqual(by_model["opus"]["mIoU"], 0.85)
+
+    def test_resume_keeps_completed_arms(self):
+        tune = self.root / "data/development/1-1/opus/tune"
+        tune.mkdir(parents=True)
+        (tune / "a01_result.json").write_text(
+            json.dumps(
+                {
+                    "name": "a01",
+                    "action": "full_run",
+                    "mIoU": 0.85,
+                    "kept": True,
+                    "classes": {},
+                }
+            )
+            + "\n"
+        )
+        self._write_metrics(tune / "a01", 0.85)
+        (tune / "a01" / "state.pkl").write_bytes(b"state")
+        replies = iter(
+            [
+                json.dumps(
+                    {
+                        "action": "stop",
+                        "name": "done",
+                        "rationale": "enough",
+                        "predicted_miou": 0.85,
+                    }
+                )
+            ]
+        )
+
+        def chat(messages):
+            if "Write Mechanism" in messages[-1]["content"]:
+                return EXPERIENCE_PROSE
+            return next(replies)
+
+        summary = run_episode(
+            self.root,
+            model_id="opus",
+            target=0.99,
+            max_full_runs=1,
+            chat=chat,
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        self.assertEqual(summary["history"][0]["name"], "a01")
+        self.assertEqual(len(self.runner_called_after_prediction), 0)
+
+    def test_parse_action_strips_fence(self):
+        raw = '```json\n{"action": "stop", "name": "x", "predicted_miou": 0.9, "rationale": "r"}\n```'
+        self.assertEqual(parse_action(raw)["action"], "stop")
+
+    def test_relay_output_keeps_only_the_tail(self):
+        class Stream:
+            def __init__(self, data):
+                self.data = data
+                self.pos = 0
+
+            def read(self, n):
+                if self.pos >= len(self.data):
+                    return b""
+                block = self.data[self.pos : self.pos + n]
+                self.pos += n
+                return block
+
+        dest = self.tmp / "out.bin"
+        with dest.open("wb") as fp:
+            relay_output(Stream(b"abcdefghij" * 10000), fp, max_bytes=100)
+        text = dest.read_bytes()
+        self.assertIn(b"earlier log dropped", text)
+        self.assertLessEqual(len(text), 200)
+
+    def test_model_slug(self):
+        self.assertEqual(model_slug("claude-opus-5.5"), "claude-opus-5.5")
+        self.assertEqual(model_slug("gpt 5.6"), "gpt_5.6")
+
+    def test_write_arm_diff_roundtrip(self):
+        tune = self.tmp / "tune"
+        parent = tune / "a01"
+        child = tune / "a02"
+        parent.mkdir(parents=True)
+        child.mkdir(parents=True)
+        for name in ("unwrapped.csv", "denoised.csv", "enhanced.csv", "initial_points.csv"):
+            (parent / name).write_text("a\n1\n")
+            (child / name).write_text("a\n1\n")
+        import numpy as np
+
+        np.save(parent / "depth_map.npy", np.zeros((2, 2)))
+        np.save(child / "depth_map.npy", np.zeros((2, 2)))
+        (parent / "final.csv").write_text("pred,pred_ring\n1,2\n")
+        (child / "final.csv").write_text("pred,pred_ring\n2,2\n")
+        path = write_arm_diff(tune, "a02", "a01")
+        report = json.loads(path.read_text())
+        self.assertEqual(report["first_changed_stage"], 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

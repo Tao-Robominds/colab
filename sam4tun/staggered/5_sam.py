@@ -37,9 +37,9 @@ _REPO_ROOT = os.path.abspath(os.path.join(_SAM4TUN_DIR, "..", ".."))
 _SRC = os.path.join(_REPO_ROOT, "src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
-from rsi4tun.theta_wrap import crop_image_theta, paste_patch_theta, wrap_prompt_y
-from rsi4tun.ring_theta_split import split_ring_source_by_theta
-from rsi4tun.dark_lining import drop_dark_lining
+from helpers.theta_wrap import crop_image_theta, paste_patch_theta, wrap_prompt_y
+from helpers.ring_theta_split import split_ring_source_by_theta
+from helpers.dark_lining import drop_dark_lining
 
 tunnel_id = sys.argv[1]
 

@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+from prior_agent.runner import model_slug
+
 
 def write_status(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, indent=2) + "\n")
@@ -25,7 +27,9 @@ def main() -> int:
     tunnel_id = os.environ.get("PRIOR_TUNNEL_ID", "1-1")
     target = os.environ.get("PRIOR_TARGET", "0.9")
     max_full_runs = os.environ.get("PRIOR_MAX_FULL_RUNS", "12")
-    tune_root = root / "data/development" / tunnel_id / "tune"
+    model_id = os.environ.get("PRIOR_MODEL_ID") or os.environ.get("LLM_MODEL_OPUS", "opus")
+    slug = model_slug(model_id)
+    tune_root = root / "data/development" / tunnel_id / slug / "tune"
     tune_root.mkdir(parents=True, exist_ok=True)
     summary_path = tune_root / "episode_summary.json"
     status_path = tune_root / "watchdog_status.json"
@@ -54,6 +58,7 @@ def main() -> int:
                 "started_at": started,
                 "pid": os.getpid(),
                 "tunnel_id": tunnel_id,
+                "model_id": model_id,
             },
         )
         with log_path.open("a") as log_fp:
@@ -73,6 +78,8 @@ def main() -> int:
                     str(target),
                     "--max-full-runs",
                     str(max_full_runs),
+                    "--model-id",
+                    model_id,
                 ],
                 cwd=str(root),
                 env=env,
@@ -91,6 +98,7 @@ def main() -> int:
                 "last_elapsed_s": round(time.time() - started, 1),
                 "pid": os.getpid(),
                 "tunnel_id": tunnel_id,
+                "model_id": model_id,
             },
         )
         if summary_path.is_file():
@@ -104,6 +112,7 @@ def main() -> int:
             "restarts": restarts,
             "pid": os.getpid(),
             "tunnel_id": tunnel_id,
+            "model_id": model_id,
             "summary": str(summary_path),
         },
     )

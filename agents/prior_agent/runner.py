@@ -10,30 +10,169 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ALLOWED_SAM = {
-    "mirror_k_geometry",
-    "template_scale",
-    "proud_residual_mm",
-    "proud_radius_m",
-    "K_height",
-    "AB_height",
-    "angle",
-    "wrap_theta",
+STAGE_FILES = {
+    1: "parameters_unfolding.json",
+    2: "parameters_denoising.json",
+    3: "parameters_enhancing.json",
+    4: "parameters_detecting.json",
+    5: "parameters_sam.json",
+}
+
+REJECTED_KEYS = frozenset({"batch_size", "n_jobs"})
+
+ALLOWED_UNFOLDING = {
+    "delta",
+    "vertical_filter_window",
+    "ransac_threshold",
+    "ransac_probability",
+    "ransac_inlier_ratio",
+    "ransac_sample_size",
+    "ransac_initial_iterations",
+    "ransac_inlier_threshold_multiplier",
+    "polynomial_degree",
+    "num_samples_factor",
+    "t_extrapolation_start",
+    "t_extrapolation_end",
+    "diameter",
+    "canonical_orientation",
+    "theta_sign",
+    "swap_tunnel_centers",
+    "residual_recentre",
+    "recentre_bin_size",
+    "recentre_r_tolerance",
+    "recentre_min_bin_points",
+    "deterministic_theta_orientation",
+    "top_tube_radius",
+    "top_tube_top_n",
+    "slice_spacing_factor",
+    "random_seed",
 }
 ALLOWED_DENOISE = {
     "mask_r_low",
     "mask_r_high",
+    "mask_theta_low",
+    "mask_theta_high",
+    "mask_theta_high_column",
+    "y_step",
+    "z_step",
+    "grad_threshold",
+    "smoothing_window_size",
     "smoothing_offset",
     "default_cutoff_z",
 }
 ALLOWED_ENHANCE = {
     "window_size",
     "enable_outlier_interpolation",
+    "upsampling_stage1_target_distance",
+    "upsampling_stage2_target_distance",
+    "upsampling_stage3_target_distance",
+    "curvature_threshold",
+    "depth_threshold_low",
+    "depth_threshold_high",
+    "inter_radius",
+    "duplicate_threshold",
+    "n_segment_start",
+    "n_segment_end",
+    "num_neighbors",
+    "num_interpolations",
+    "resolution",
+    "ring_spacing_factor",
+    "coverage_mode",
+    "use_upsampled_surface",
+    "curvature_outlier_min",
+}
+ALLOWED_DETECT = {
+    "binary_threshold",
+    "morphological_kernel_size",
+    "dilation_iterations",
+    "hough_threshold_oblique",
+    "minLineLength_oblique",
+    "maxLineGap_oblique",
+    "hough_threshold_horizontal",
+    "minLineLength_horizontal",
+    "maxLineGap_horizontal",
+    "hough_threshold_vertical",
+    "angle_range_oblique_positive",
+    "angle_range_oblique_negative",
+    "merge_distance",
+    "ring_spacing_constant",
+    "resolution",
+    "K_height",
+    "AB_height",
+    "pattern_tolerance",
+    "vertical_rho_mode",
+    "vertical_rho_spacing_mm",
+    "vertical_rho_min_factor",
+    "vertical_rho_max_factor",
+    "prompt_extrapolate_px",
+    "key_pair_max_sep_px",
+    "k_row_pattern",
+    "k_row_tolerance",
+    "k_row_action",
+    "prefer_designed_spacing",
+    "uniform_k_snap",
+}
+ALLOWED_SAM = {
+    "mirror_k_geometry",
+    "angle",
+    "template_scale",
+    "proud_residual_mm",
+    "proud_radius_m",
+    "K_height",
+    "AB_height",
+    "wrap_theta",
+    "ring_label_shifts",
+    "ring_theta_split",
+    "dark_lining_below",
+    "segment_per_ring",
+    "segment_width",
+    "extra_ring_segments",
+    "block_template_scale",
+    "multimask_output",
+    "min_forward_blocks",
+    "crop_taper_mm",
+    "use_template_mask_input",
+    "a1_wrap_negative_prompts",
+    "circumferential_block_order",
+    "reverse_circumferential",
+    "processing",
 }
 ALLOWED_FILES = {
-    "parameters_sam.json": ALLOWED_SAM,
+    "parameters_unfolding.json": ALLOWED_UNFOLDING,
     "parameters_denoising.json": ALLOWED_DENOISE,
     "parameters_enhancing.json": ALLOWED_ENHANCE,
+    "parameters_detecting.json": ALLOWED_DETECT,
+    "parameters_sam.json": ALLOWED_SAM,
+}
+STAGE_SCRIPTS = {
+    1: "1_unfolding.py",
+    2: "2_denoising.py",
+    3: "3_enhancing.py",
+    4: "4_detection.py",
+    5: "5_sam.py",
+    6: "6_evaluation.py",
+}
+STAGE_OUTPUTS = {
+    1: ("unwrapped.csv",),
+    2: ("denoised.csv",),
+    3: (
+        "enhanced.csv",
+        "depth_map.npy",
+        "depth_map.png",
+        "depth_map_outlier.npy",
+        "depth_map_viridis.png",
+        "pixel_to_point.pkl",
+    ),
+    4: ("initial_points.csv", "detected_lines.png", "initial_prompt_points.png", "k_row_gate.json"),
+    5: (
+        "results.pkl",
+        "final.csv",
+        "only_label.csv",
+        "segmentation_results.png",
+        "sam_depth_input.png",
+        "sam_sample_block.png",
+    ),
+    6: ("evaluation",),
 }
 LINING_NAMES = (
     "K-block",
@@ -43,6 +182,18 @@ LINING_NAMES = (
     "A3-block",
     "B2-block",
 )
+
+
+def model_slug(model_id: str) -> str:
+    text = (model_id or "model").strip()
+    kept = []
+    for ch in text:
+        if ch.isalnum() or ch in "._-":
+            kept.append(ch)
+        else:
+            kept.append("_")
+    slug = "".join(kept).strip("._-") or "model"
+    return slug.lower()
 
 
 def deep_set(data: dict, patch: dict) -> None:
@@ -61,6 +212,8 @@ def filter_overrides(overrides: dict) -> dict:
         allowed = ALLOWED_FILES[fname]
         kept = {}
         for key, value in patch.items():
+            if key in REJECTED_KEYS:
+                raise ValueError(f"rejected_param_key:{fname}:{key}")
             if key not in allowed:
                 raise ValueError(f"disallowed_param_key:{fname}:{key}")
             kept[key] = value
@@ -69,13 +222,24 @@ def filter_overrides(overrides: dict) -> dict:
     return clean
 
 
+def start_stage_from_overrides(overrides: dict) -> int:
+    cleaned = filter_overrides(overrides)
+    earliest = 6
+    for stage, fname in STAGE_FILES.items():
+        if fname in cleaned:
+            earliest = min(earliest, stage)
+    if earliest == 6 and cleaned:
+        raise ValueError("override_stage_unresolved")
+    return 1 if not cleaned else earliest
+
+
 def clone_params(family_dir: Path, dest: Path, overrides: dict) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(family_dir, dest)
     for fname, patch in filter_overrides(overrides).items():
         path = dest / fname
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text()) if path.is_file() else {}
         deep_set(data, patch)
         path.write_text(json.dumps(data, indent=2) + "\n")
     return dest
@@ -113,7 +277,11 @@ def load_gt_labels(scan_path: Path) -> np.ndarray:
 
 
 def spill_count(run_dir: Path, scan_path: Path) -> int:
-    pred = pd.read_csv(run_dir / "only_label.csv", usecols=["pred_labels"])["pred_labels"].to_numpy().astype(int)
+    pred = (
+        pd.read_csv(run_dir / "only_label.csv", usecols=["pred_labels"])["pred_labels"]
+        .to_numpy()
+        .astype(int)
+    )
     gt = load_gt_labels(scan_path)
     return int(((gt == 0) & (pred >= 1) & (pred <= 6)).sum())
 
@@ -150,6 +318,75 @@ def lining_guard(classes: dict, baseline_classes: dict, margin: float = 0.02) ->
     return (len(fails) == 0), fails
 
 
+def _case_root(root: Path, subset_id: str) -> Path:
+    case = "sample" if subset_id == "sample" else "staggered"
+    return root / "sam4tun" / case
+
+
+def _python(root: Path) -> str:
+    python = root / "venv/bin/python"
+    return str(python) if python.is_file() else sys.executable
+
+
+def _pipeline_env(
+    root: Path,
+    tune_root: Path,
+    params_dir: Path,
+    scan_path: Path,
+    subset_id: str,
+) -> dict:
+    case_root = _case_root(root, subset_id)
+    env = os.environ.copy()
+    env["MPLBACKEND"] = "Agg"
+    env["PROXY4TUN_OUT_ROOT"] = str(tune_root)
+    env["PROXY4TUN_INPUT_TXT"] = str(scan_path)
+    env["PROXY4TUN_PARAMS_DIR"] = str(params_dir)
+    env["PROXY4TUN_TUNNEL_META"] = str(root / "configs/meta/tunnel_meta.json")
+    env["PROXY4TUN_SUBSET"] = subset_id
+    env["PYTHONPATH"] = os.pathsep.join(
+        [
+            str(case_root),
+            str(root / "sam4tun/segment-anything"),
+            str(root / "src"),
+            env.get("PYTHONPATH", ""),
+        ]
+    )
+    return env
+
+
+def _run_stage_scripts(
+    root: Path,
+    tune_root: Path,
+    arm_name: str,
+    params_dir: Path,
+    scan_path: Path,
+    subset_id: str,
+    start_stage: int,
+    end_stage: int = 6,
+) -> Path:
+    case_root = _case_root(root, subset_id)
+    env = _pipeline_env(root, tune_root, params_dir, scan_path, subset_id)
+    exe = _python(root)
+    stage_log = tune_root / f"{arm_name}_stages.log"
+    with stage_log.open("ab") as log_fp:
+        for stage in range(start_stage, end_stage + 1):
+            script = case_root / STAGE_SCRIPTS[stage]
+            command = [exe, "-u", str(script), arm_name]
+            proc = subprocess.Popen(
+                command,
+                cwd=str(root),
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+            assert proc.stdout is not None
+            relay_output(proc.stdout, log_fp)
+            code = proc.wait()
+            if code != 0:
+                raise subprocess.CalledProcessError(code, command)
+    return tune_root / arm_name
+
+
 def run_full_pipeline(
     root: Path,
     tune_root: Path,
@@ -162,20 +399,9 @@ def run_full_pipeline(
     if dest.exists():
         shutil.rmtree(dest)
     tune_root.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
-    env["MPLBACKEND"] = "Agg"
-    env["PROXY4TUN_OUT_ROOT"] = str(tune_root)
-    env["PROXY4TUN_INPUT_TXT"] = str(scan_path)
-    env["PROXY4TUN_PARAMS_DIR"] = str(params_dir)
-    env["PROXY4TUN_TUNNEL_META"] = str(root / "configs/meta/tunnel_meta.json")
-    env["PROXY4TUN_SUBSET"] = subset_id
-    case = "sample" if subset_id == "sample" else "staggered"
-    case_root = root / "sam4tun" / case
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(case_root), str(root / "sam4tun/segment-anything"), env.get("PYTHONPATH", "")]
-    )
-    python = root / "venv/bin/python"
-    exe = str(python) if python.is_file() else sys.executable
+    env = _pipeline_env(root, tune_root, params_dir, scan_path, subset_id)
+    case_root = _case_root(root, subset_id)
+    exe = _python(root)
     stage_log = tune_root / f"{arm_name}_stages.log"
     command = [
         exe,
@@ -203,7 +429,17 @@ def run_full_pipeline(
     return dest
 
 
-def sam_replay(
+def _delete_from_stage(dest: Path, start_stage: int) -> None:
+    for stage in range(start_stage, 7):
+        for name in STAGE_OUTPUTS.get(stage, ()):
+            path = dest / name
+            if path.is_dir():
+                shutil.rmtree(path)
+            elif path.is_file():
+                path.unlink()
+
+
+def replay_pipeline(
     root: Path,
     tune_root: Path,
     arm_name: str,
@@ -211,108 +447,27 @@ def sam_replay(
     params_dir: Path,
     scan_path: Path,
     subset_id: str,
+    start_stage: int,
 ) -> Path:
+    if not 2 <= start_stage <= 5:
+        raise ValueError(f"replay_start_invalid:{start_stage}")
     source_dir = tune_root / source_arm
     if not source_dir.is_dir():
-        raise FileNotFoundError(f"sam_replay_source_missing:{source_arm}")
+        raise FileNotFoundError(f"replay_source_missing:{source_arm}")
     if not (source_dir / "state.pkl").is_file():
-        raise FileNotFoundError(f"sam_replay_state_missing:{source_arm}")
+        raise FileNotFoundError(f"replay_state_missing:{source_arm}")
     dest = tune_root / arm_name
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(source_dir, dest)
-    for stale in ("results.pkl", "final.csv", "only_label.csv", "evaluation"):
-        path = dest / stale
-        if path.is_dir():
-            shutil.rmtree(path)
-        elif path.is_file():
-            path.unlink()
-    env = os.environ.copy()
-    env["MPLBACKEND"] = "Agg"
-    env["PROXY4TUN_OUT_ROOT"] = str(tune_root)
-    env["PROXY4TUN_INPUT_TXT"] = str(scan_path)
-    env["PROXY4TUN_PARAMS_DIR"] = str(params_dir)
-    env["PROXY4TUN_TUNNEL_META"] = str(root / "configs/meta/tunnel_meta.json")
-    env["PROXY4TUN_SUBSET"] = subset_id
-    case = "sample" if subset_id == "sample" else "staggered"
-    case_root = root / "sam4tun" / case
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(case_root), str(root / "sam4tun/segment-anything"), str(root / "src"), env.get("PYTHONPATH", "")]
+    _delete_from_stage(dest, start_stage)
+    return _run_stage_scripts(
+        root,
+        tune_root,
+        arm_name,
+        params_dir,
+        scan_path,
+        subset_id,
+        start_stage,
+        6,
     )
-    python = root / "venv/bin/python"
-    exe = str(python) if python.is_file() else sys.executable
-    stage_log = tune_root / f"{arm_name}_stages.log"
-    with stage_log.open("wb") as log_fp:
-        for stage in ("5_sam.py", "6_evaluation.py"):
-            command = [exe, "-u", str(case_root / stage), arm_name]
-            proc = subprocess.Popen(
-                command,
-                cwd=str(root),
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-            )
-            assert proc.stdout is not None
-            relay_output(proc.stdout, log_fp)
-            code = proc.wait()
-            if code != 0:
-                raise subprocess.CalledProcessError(code, command)
-    return dest
-
-
-def proud_replay(
-    root: Path,
-    source_dir: Path,
-    dest_dir: Path,
-    scan_path: Path,
-    residual_mm: float = 5.0,
-    radius_m: float = 0.10,
-) -> Path:
-    sys.path[:0] = [str(root / "sam4tun" / "staggered")]
-    from helpers.proud_lining import drop_proud_lining
-
-    if dest_dir.exists():
-        shutil.rmtree(dest_dir)
-    dest_dir.mkdir(parents=True)
-    final_src = source_dir / "final.csv"
-    header = pd.read_csv(final_src, nrows=0).columns.tolist()
-    columns = [name for name in ("h", "theta", "r", "pred", "pred_ring") if name in header]
-    df = pd.read_csv(final_src, usecols=columns)
-    labels = drop_proud_lining(
-        df["h"].to_numpy(),
-        df["theta"].to_numpy(),
-        df["r"].to_numpy(),
-        df["pred"].to_numpy(),
-        radius_m,
-        residual_mm / 1000.0,
-    )
-    df["pred"] = labels
-    df.to_csv(dest_dir / "final.csv", index=False)
-    if "pred_ring" in df.columns:
-        rings = df["pred_ring"].to_numpy()
-    else:
-        rings = np.full(len(df), -1, dtype=int)
-    only = pd.DataFrame({"pred_labels": labels, "pred_rings": rings})
-    only.to_csv(dest_dir / "only_label.csv", index=False)
-    eval_dir = dest_dir / "evaluation"
-    eval_dir.mkdir(parents=True)
-    gt = load_gt_labels(scan_path)
-    from sklearn.metrics import jaccard_score
-
-    names = ["Background", "K-block", "B1-block", "A1-block", "A2-block", "A3-block", "B2-block"]
-    ious = jaccard_score(gt, labels.astype(int), average=None, labels=list(range(7)), zero_division=0)
-    miou = float(np.mean(ious))
-    lines = [
-        f"# Performance Metrics for Tunnel {dest_dir.name}",
-        "",
-        "- Segment schema: **6-class** (6-class (B2 at index 6))",
-        "",
-        "## Overall Metrics",
-        f"- Mean IoU (mIoU): {miou:.3f}",
-        "",
-        "## Per-class IoU",
-    ]
-    for name, value in zip(names, ious):
-        lines.append(f"- {name}: {float(value):.3f}")
-    (eval_dir / "performance.md").write_text("\n".join(lines) + "\n")
-    return dest_dir

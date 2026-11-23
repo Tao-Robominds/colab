@@ -1,17 +1,16 @@
 # Wisdom
 
-A wisdom item is a tune experience plus a fitted formula.
+A wisdom item is a tune experience plus a fitted quality formula.
 
-The experience names each kept rise, states Evidence, Configuration, Selection, Diagnosis, Proposal, Prediction, Rationale, and Stop. The formula holds the coefficients. A paragraph does not stand in for the weights.
+The experience page names each kept mechanism, states Mechanism, Observable signature, Intervention, Applicability, Predicted response, and Falsifier. The formula holds the coefficients. A paragraph does not stand in for the weights.
 
 Promote an item only when evidence and executable support justify it. Directory location alone does not accept a principle. An item stays out of `configs/protocol.json` `accepted_wisdom` until a later grouped release.
 
 ## What belongs here
 
-- A tune experience whose evidence comes from arm artifacts.
-- A fitted formula with centres, scales, weights, and intercept.
+- An experience page whose signatures come from GT-free cloud measurements.
+- A fitted quality formula with centres, scales, weights, and intercept.
 - A stated scope: which family, which scan, which fit rows.
-- Confirmed stops from the same experience. A single miss stays in `dikw/information/research_notes/` until the stop is confirmed.
 
 ## What does not belong here
 
@@ -26,10 +25,10 @@ _None accepted yet._
 
 ## Current prior
 
-Scans `data/scans/sample.txt` and `data/scans/1-1.txt`.
+Scan `data/scans/1-1.txt`.
 
-- Experience (with arm traces): [`staggered_tune_experience.md`](staggered_tune_experience.md)
-- Experience (noref Evidence / Diagnosis / Stop): [`staggered_tune_experience_noref.md`](staggered_tune_experience_noref.md)
-- Formulas: [`sample_proxy.json`](sample_proxy.json), [`1_1_proxy.json`](1_1_proxy.json)
+- Grok experience: [`staggered_tune_experience_grok.md`](staggered_tune_experience_grok.md)
+- Opus experience: [`staggered_tune_experience_opus.md`](staggered_tune_experience_opus.md)
+- Quality proxy (GT-free cloud features): [`1_1_quality_proxy.json`](1_1_quality_proxy.json)
 
-The experiences are built from prediction-artifact differences between tune arms. The traced page keeps arm names for ablation. The noref page does not. The full per-run measurements are in `dikw/information/research_notes/tune_artifact_diffs.md`. Both formulas are development fits. Neither is a released proxy. Neither is accepted wisdom.
+A prior-agent episode loads every `staggered_tune_experience_<model>.md`, writes arms under `data/development/<tunnel>/<model>/tune`, rewrites that model's experience page, and refits the quality proxy when those arms add a fit row. The archived 1-1 arms live in `data/development/1-1/grok/tune` and `data/development/1-1/opus/tune`. The quality proxy stays `development_fit_pending`. It is not a released proxy. It is not accepted wisdom.

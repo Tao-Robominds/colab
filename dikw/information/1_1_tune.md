@@ -79,3 +79,187 @@ The lining guard for campaign arms is versus the current best arm, not versus th
 The episode-start score in `dikw/data/1_1_tune.md` is mean IoU 0.785. The file now at `data/development/1-1/baseline/evaluation/performance.md` reads 0.848. Do not cite that file as the episode start.
 
 For the live campaign, the lining guard fails an arm when any lining class falls more than 0.02 below the current best arm. That comparison arm moved as the best score moved. It is not frozen at a13. A higher K-block IoU or a higher background IoU is not the target.
+
+## baseline_1_1_default
+
+Action was `full_run`. Predicted mean IoU was 0.6. Overrides were `{}`.
+
+## replay_proud_cut_5mm_r010
+
+Action was `replay`. Predicted mean IoU was 0.8. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 5}}`. Source arm was `baseline_1_1_default`.
+
+## replay_proud_cut_3mm_r010
+
+Action was `replay`. Predicted mean IoU was 0.805. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 3}}`. Source arm was `baseline_1_1_default`.
+
+## full_mirror_k_geometry_proud5mm
+
+Action was `full_run`. Predicted mean IoU was 0.78. Overrides were `{"parameters_sam.json": {"mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## replay_dark_cut_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.812. Overrides were `{"parameters_sam.json": {"dark_lining_below": 60}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## replay_dark_cut_floor10_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.812. Overrides were `{"parameters_sam.json": {"dark_lining_below": 10}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## replay_proud_cut_7mm_r010_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.81. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 7}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## replay_ring_shift_null_control_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.813. Overrides were `{"parameters_sam.json": {"ring_label_shifts": {}}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## replay_ring_shift_probe_ring0_phase1_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.81. Overrides were `{"parameters_sam.json": {"ring_label_shifts": {"0": 1}}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## replay_dark_cut_null_floor0_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.813. Overrides were `{"parameters_sam.json": {"dark_lining_below": 0}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## replay_ring_shift_probe_ring1_phase3_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.805. Overrides were `{"parameters_sam.json": {"ring_label_shifts": {"1": 3}}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## replay_theta_split_probe_ring2_A2_from_mirror_k_proud5
+
+Action was `replay`. Predicted mean IoU was 0.8. Overrides were `{"parameters_sam.json": {"ring_theta_split": {"at_or_above_label": 3, "below_label": 4, "ring": 2, "source_label": 4, "theta": 0.0}}}`. Source arm was `full_mirror_k_geometry_proud5mm`.
+
+## full_mirror_k_proud5_dark_null0_defect_diagnostic
+
+Action was `full_run`. Predicted mean IoU was 0.05. Overrides were `{"parameters_sam.json": {"dark_lining_below": 0, "mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## full_mirror_k_proud5_denoise_band_2p55_3p05
+
+Action was `full_run`. Predicted mean IoU was 0.8. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.05, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## replay_dark_cut_floor_m1213_from_denoise_band_2p55_3p05
+
+Action was `replay`. Predicted mean IoU was 0.846. Overrides were `{"parameters_sam.json": {"dark_lining_below": -1213.0}}`. Source arm was `full_mirror_k_proud5_denoise_band_2p55_3p05`.
+
+## full_mirror_k_proud5_denoise_band_2p45_3p15
+
+Action was `full_run`. Predicted mean IoU was 0.855. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.15, "mask_r_low": 2.45}, "parameters_sam.json": {"mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## full_mirror_k_proud5_denoise_2p55_3p05_angle0_probe
+
+Action was `full_run`. Predicted mean IoU was 0.82. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.05, "mask_r_low": 2.55}, "parameters_sam.json": {"angle": 0.0, "mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## full_mirror_off_proud5_denoise_band_2p55_3p05
+
+Action was `full_run`. Predicted mean IoU was 0.83. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.05, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": false, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## full_mirror_off_proud5_denoise_band_2p45_3p15
+
+Action was `full_run`. Predicted mean IoU was 0.838. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.15, "mask_r_low": 2.45}, "parameters_sam.json": {"mirror_k_geometry": false, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## replay_dark_cut_floor_m1214_from_mirror_off_denoise_band_2p55_3p05
+
+Action was `replay`. Predicted mean IoU was 0.825. Overrides were `{"parameters_sam.json": {"dark_lining_below": -1214.0}}`. Source arm was `full_mirror_off_proud5_denoise_band_2p55_3p05`.
+
+## replay_ring_shift_probe_ring0_phase5_from_mirror_off_denoise_2p55_3p05
+
+Action was `replay`. Predicted mean IoU was 0.83. Overrides were `{"parameters_sam.json": {"ring_label_shifts": {"0": 5}}}`. Source arm was `full_mirror_off_proud5_denoise_band_2p55_3p05`.
+
+## replay_proud_ablation_1000mm_from_mirror_k_proud5_denoise_2p55_3p05
+
+Action was `replay`. Predicted mean IoU was 0.835. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 1000}}`. Source arm was `full_mirror_k_proud5_denoise_band_2p55_3p05`.
+
+## replay_theta_split_probe_ring0_K_pi_from_mirror_off_denoise_2p55_3p05
+
+Action was `replay`. Predicted mean IoU was 0.83. Overrides were `{"parameters_sam.json": {"ring_theta_split": {"at_or_above_label": 2, "below_label": 1, "ring": 0, "source_label": 1, "theta": 3.14159}}}`. Source arm was `full_mirror_off_proud5_denoise_band_2p55_3p05`.
+
+## replay_angle_probe_180_from_mirror_k_proud5_denoise_2p55_3p05
+
+Action was `replay`. Predicted mean IoU was 0.4. Overrides were `{"parameters_sam.json": {"angle": 180.0}}`. Source arm was `full_mirror_k_proud5_denoise_band_2p55_3p05`.
+
+## replay_angle_diag_90_from_mirror_k_proud5_denoise_2p55_3p05
+
+Action was `replay`. Predicted mean IoU was 0.35. Overrides were `{"parameters_sam.json": {"angle": 90.0}}`. Source arm was `full_mirror_k_proud5_denoise_band_2p55_3p05`.
+
+## full_mirror_k_proud5_denoise_outer_only_2p55_3p15
+
+Action was `full_run`. Predicted mean IoU was 0.845. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.15, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## full_mirror_off_proud5_denoise_outer_only_2p55_3p15
+
+Action was `full_run`. Predicted mean IoU was 0.837. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.15, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": false, "proud_radius_m": 0.1, "proud_residual_mm": 5}}`.
+
+## replay_proud_radius_0p05_from_mirror_k_proud5_denoise_outer_only_2p55_3p15
+
+Action was `replay`. Predicted mean IoU was 0.842. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.05, "proud_residual_mm": 5}}`. Source arm was `full_mirror_k_proud5_denoise_outer_only_2p55_3p15`.
+
+## replay_angle_diag_45_from_proud_radius_0p05_best
+
+Action was `replay`. Predicted mean IoU was 0.55. Overrides were `{"parameters_sam.json": {"angle": 45.0}}`. Source arm was `replay_proud_radius_0p05_from_mirror_k_proud5_denoise_outer_only_2p55_3p15`.
+
+## replay_proud_radius_0p05_from_mirror_off_proud5_denoise_outer_only_2p55_3p15
+
+Action was `replay`. Predicted mean IoU was 0.835. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.05, "proud_residual_mm": 5}}`. Source arm was `full_mirror_off_proud5_denoise_outer_only_2p55_3p15`.
+
+## full_mirror_k_proud5_r005_denoise_outer_2p55_3p25
+
+Action was `full_run`. Predicted mean IoU was 0.846. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.25, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": true, "proud_radius_m": 0.05, "proud_residual_mm": 5}}`.
+
+## replay_angle_diag_60_from_proud_radius_0p05_best
+
+Action was `replay`. Predicted mean IoU was 0.83. Overrides were `{"parameters_sam.json": {"angle": 60.0}}`. Source arm was `replay_proud_radius_0p05_from_mirror_k_proud5_denoise_outer_only_2p55_3p15`.
+
+## full_mirror_off_proud5_r005_denoise_outer_2p55_3p25
+
+Action was `full_run`. Predicted mean IoU was 0.836. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.25, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": false, "proud_radius_m": 0.05, "proud_residual_mm": 5}}`.
+
+## replay_angle_bracket_52p5_from_proud_radius_0p05_best
+
+Action was `replay`. Predicted mean IoU was 0.843. Overrides were `{"parameters_sam.json": {"angle": 52.5}}`. Source arm was `replay_proud_radius_0p05_from_mirror_k_proud5_denoise_outer_only_2p55_3p15`.
+
+## full_repeat_best_pack_mirror_k_proud5_r005_denoise_2p55_3p15_noise_floor
+
+Action was `full_run`. Predicted mean IoU was 0.846. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.15, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": true, "proud_radius_m": 0.05, "proud_residual_mm": 5}}`.
+
+## full_mirror_k_proud5_r005_denoise_2p55_3p05_replicate_outer_edge
+
+Action was `full_run`. Predicted mean IoU was 0.845. Overrides were `{"parameters_denoising.json": {"mask_r_high": 3.05, "mask_r_low": 2.55}, "parameters_sam.json": {"mirror_k_geometry": true, "proud_radius_m": 0.05, "proud_residual_mm": 5}}`.
+
+## replay_angle45_x_mirror_off_from_mirror_off_proud5_denoise_outer_only_2p55_3p15
+
+Action was `replay`. Predicted mean IoU was 0.82. Overrides were `{"parameters_sam.json": {"angle": 45.0}}`. Source arm was `full_mirror_off_proud5_denoise_outer_only_2p55_3p15`.
+
+## full_transfer_grok_a45_pack_mask272_278_ring2_shift_theta_dark_m1400
+
+Action was `full_run`. Predicted mean IoU was 0.912. Overrides were `{"parameters_denoising.json": {"mask_r_high": 2.78, "mask_r_low": 2.72}, "parameters_sam.json": {"angle": 7.52, "dark_lining_below": -1400, "mirror_k_geometry": true, "proud_radius_m": 0.07, "proud_residual_mm": 5.0, "ring_label_shifts": {"2": 1}, "ring_theta_split": {"at_or_above_label": 1, "below_label": 2, "ring": 2, "source_label": 6, "theta": 12.4}}}`.
+
+## replay_dark_floor_m1350_from_transfer_a45_pack
+
+Action was `replay`. Predicted mean IoU was 0.916. Overrides were `{"parameters_sam.json": {"dark_lining_below": -1350}}`. Source arm was `full_transfer_grok_a45_pack_mask272_278_ring2_shift_theta_dark_m1400`.
+
+## replay_theta_split_ring2_theta12p8_from_transfer_a45_pack
+
+Action was `replay`. Predicted mean IoU was 0.916. Overrides were `{"parameters_sam.json": {"ring_theta_split": {"at_or_above_label": 1, "below_label": 2, "ring": 2, "source_label": 6, "theta": 12.8}}}`. Source arm was `full_transfer_grok_a45_pack_mask272_278_ring2_shift_theta_dark_m1400`.
+
+## replay_proud_r010_6mm_from_transfer_a45_pack
+
+Action was `replay`. Predicted mean IoU was 0.919. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 6.0}}`. Source arm was `full_transfer_grok_a45_pack_mask272_278_ring2_shift_theta_dark_m1400`.
+
+## replay_theta_split_ring2_theta12p0_from_proud_r010_6mm_pack
+
+Action was `replay`. Predicted mean IoU was 0.92. Overrides were `{"parameters_sam.json": {"ring_theta_split": {"at_or_above_label": 1, "below_label": 2, "ring": 2, "source_label": 6, "theta": 12.0}}}`. Source arm was `replay_proud_r010_6mm_from_transfer_a45_pack`.
+
+## replay_proud_r010_7mm_from_proud_r010_6mm_pack
+
+Action was `replay`. Predicted mean IoU was 0.919. Overrides were `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 7.0}}`. Source arm was `replay_proud_r010_6mm_from_transfer_a45_pack`.
+
+## replay_angle_6p5_from_proud_r010_6mm_pack
+
+Action was `replay`. Predicted mean IoU was 0.92. Overrides were `{"parameters_sam.json": {"angle": 6.5}}`. Source arm was `replay_proud_r010_6mm_from_transfer_a45_pack`.
+
+## full_a45_pack_mask_narrow_2p74_2p77_proud_r010_6mm
+
+Action was `full_run`. Predicted mean IoU was 0.92. Overrides were `{"parameters_denoising.json": {"mask_r_high": 2.77, "mask_r_low": 2.73}, "parameters_sam.json": {"angle": 7.52, "dark_lining_below": -1400, "mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 6.0, "ring_label_shifts": {"2": 1}, "ring_theta_split": {"at_or_above_label": 1, "below_label": 2, "ring": 2, "source_label": 6, "theta": 12.4}}}`.
+
+## full_a45_pack_mask_wide_2p71_2p79_proud_r010_6mm
+
+Action was `full_run`. Predicted mean IoU was 0.92. Overrides were `{"parameters_denoising.json": {"mask_r_high": 2.79, "mask_r_low": 2.71}, "parameters_sam.json": {"angle": 7.52, "dark_lining_below": -1400, "mirror_k_geometry": true, "proud_radius_m": 0.1, "proud_residual_mm": 6.0, "ring_label_shifts": {"2": 1}, "ring_theta_split": {"at_or_above_label": 1, "below_label": 2, "ring": 2, "source_label": 6, "theta": 12.4}}}`.

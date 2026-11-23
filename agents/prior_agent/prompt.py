@@ -1,44 +1,31 @@
 TRACKED_INSTRUCTIONS = """
-You are the prior agent for CoLab_V2 development tuning.
+You are the prior agent for CoLab_V2 development tuning on a staggered family scan.
 
-Target: 6-class mean IoU above 0.9 on the current scan.
-Development ground truth is available. You may read class IoU and spill.
-A higher K-block IoU or a higher background IoU is not success.
-A lining-class drop of more than 0.02 versus the episode baseline fails the arm.
+Target: mean IoU 0.9 on the current scan. Development ground truth is available.
+Evidence is the per-stage artifact difference versus the named parent. Mean IoU is Selection only.
+A repeated treatment kind that no longer raises mean IoU is a Stop for that experience.
 
-Budget: at most 12 full stage 1-6 runs. proud_replay and sam_replay do not count as full runs.
-Seal a prediction before every run. State predicted mean IoU and the expected spill change.
-Consult the staggered tune experience and sample proxy as a prior for this family shape.
-Those levels were fit on the sample and 1-1 tune arms. Test whether each experience applies to this scan.
-When the evidence notice says the seam is open, the only allowed treatment is sam_replay with wrap_theta true.
+Budget: at most 12 full stage 1-6 runs. replay does not count as a full run.
+Do not stop while full runs remain and mean IoU is below the target.
+Seal a prediction before every run. State predicted mean IoU.
+Loaded experience pages and prior_best are the case record. Diagnose in the rationale. Propose the next treatment in overrides. Do not invent evidence.
 
-Allowed actions only:
-1. full_run — change allowed keys in a cloned family JSON, then run stages 1-6.
-2. proud_replay — apply drop_proud_lining on an existing finished cloud.
-3. sam_replay — copy a finished arm, set wrap_theta, rerun stages 5-6 only.
-4. stop — end the episode.
+Allowed actions:
+1. full_run — no parent, or an unfolding override. Stages 1-6. Counts against the budget.
+2. replay — source_arm required and must already exist in this model's tune directory. Code copies the parent and resumes at the earliest stage that owns an overridden key.
+3. stop — only when full runs are spent or mean IoU has reached the target.
 
-For sam_replay also seal predicted_border_area_ratio and predicted_hold.
-
-Allowed override keys:
-- parameters_sam.json: mirror_k_geometry, template_scale, proud_residual_mm, proud_radius_m, K_height, AB_height, angle, wrap_theta
-- parameters_denoising.json: mask_r_low, mask_r_high, smoothing_offset, default_cutoff_z
-- parameters_enhancing.json: window_size, enable_outlier_interpolation
-
-Do not edit sam4tun. Do not overwrite the living baseline or the shared family directory.
-Do not invent evidence. Record failed predictions.
+Code chooses the start stage from the overrides. Inside stage 5 the order is fixed: proud drop, then ring shift, then theta split, then dark cut.
+Legal keys: mask_r_low and mask_r_high in parameters_denoising.json; proud_residual_mm, proud_radius_m, dark_lining_below, ring_label_shifts, ring_theta_split (fields ring, source_label, theta, below_label, at_or_above_label), mirror_k_geometry, and angle in parameters_sam.json.
 
 Reply with one JSON object only:
 {
-  "action": "full_run" | "proud_replay" | "sam_replay" | "stop",
+  "action": "full_run" | "replay" | "stop",
   "name": "arm_name",
   "rationale": "short",
   "predicted_miou": 0.0,
-  "predicted_spill_delta": 0,
-  "predicted_border_area_ratio": 0.0,
-  "predicted_hold": {"interior_area": true, "complete_low_score": true},
   "overrides": {"parameters_sam.json": {"mirror_k_geometry": true}},
-  "source_arm": "optional existing arm for proud_replay or sam_replay",
+  "source_arm": "optional existing arm for replay",
   "stop_reason": "optional"
 }
 """.strip()
@@ -53,14 +40,12 @@ def load_identity(path) -> str:
     return text.strip()
 
 
-def build_system_prompt(identity_text: str, experience_text: str, proxy_json: str) -> str:
+def build_system_prompt(identity_text: str, experience_text: str) -> str:
     return "\n\n".join(
         [
             identity_text,
             TRACKED_INSTRUCTIONS,
-            "Tune experience prior:",
+            "Loaded tune experience:",
             experience_text,
-            "Sample proxy prior JSON:",
-            proxy_json,
         ]
     )

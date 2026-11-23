@@ -2,49 +2,62 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from pathlib import Path
 from typing import Callable
 
+from prior_agent.artifacts import write_arm_diff
 from prior_agent.client import OpusClient, parse_action
-from prior_agent.dikw import (
-    features_from_action,
-    maybe_refit_1_1_proxy,
-    maybe_refit_seam_proxy,
-    record_arm,
-    record_seam_outcome,
-)
+from prior_agent.dikw import record_arm
+from prior_agent.experience import load_all_experience_pages, render_experience_page
 from prior_agent.prompt import build_system_prompt, load_identity
 from prior_agent.runner import (
     clone_params,
-    lining_guard,
+    model_slug,
     parse_performance,
-    proud_replay,
+    replay_pipeline,
     run_full_pipeline,
-    sam_replay,
     spill_count,
+    start_stage_from_overrides,
 )
 
 
 ChatFn = Callable[[list[dict[str, str]]], str]
 RunFullFn = Callable[[Path, Path, str, Path, Path, str], Path]
-ProudFn = Callable[[Path, Path, Path, Path, float, float], Path]
-SamReplayFn = Callable[[Path, Path, str, str, Path, Path, str], Path]
+ReplayFn = Callable[[Path, Path, str, str, Path, Path, str, int], Path]
+
+_KNOB_KEYS = (
+    "ring_label_shifts",
+    "ring_theta_split",
+    "dark_lining_below",
+    "proud_radius_m",
+    "proud_residual_mm",
+    "angle",
+    "mirror_k_geometry",
+    "template_scale",
+    "K_height",
+    "AB_height",
+    "mask_r_low",
+    "mask_r_high",
+)
 
 
 def evidence_message(
     tunnel_id: str,
-    baseline: dict,
     history: list[dict],
     full_runs_left: int,
     target: float,
+    best: dict,
     notice: dict | None = None,
+    prior_best: list[dict] | None = None,
 ) -> str:
     payload = {
         "tunnel_id": tunnel_id,
         "target_miou": target,
         "full_runs_left": full_runs_left,
-        "baseline": baseline,
+        "best": best,
         "history": history,
+        "prior_best": prior_best or [],
     }
     if notice:
         payload["notice"] = notice
@@ -57,24 +70,7 @@ def seal_prediction(path: Path, action: dict) -> None:
     for key in required:
         if key not in action:
             raise ValueError(f"prediction_missing:{key}")
-    if action.get("action") == "sam_replay":
-        for key in ("predicted_border_area_ratio", "predicted_hold", "source_arm"):
-            if key not in action:
-                raise ValueError(f"prediction_missing:{key}")
     path.write_text(json.dumps(action, indent=2) + "\n")
-
-
-def prediction_held(action: dict, miou: float, tolerance: float = 0.02) -> bool:
-    predicted = float(action["predicted_miou"])
-    return abs(predicted - miou) <= tolerance
-
-
-DEFAULT_FEATURES = {
-    "k_wedge": 0.0,
-    "angle_positive": 1.0,
-    "ab_rel_error": 0.0,
-    "proud_cut": 0.0,
-}
 
 
 def load_completed(tune_root: Path) -> list[dict]:
@@ -87,75 +83,122 @@ def load_completed(tune_root: Path) -> list[dict]:
     return entries
 
 
+def _arm_knobs(tune_root: Path, entry: dict) -> dict:
+    knobs: dict = {}
+    name = entry.get("name")
+    if name:
+        denoise = tune_root / "params" / name / "parameters_denoising.json"
+        if denoise.is_file():
+            data = json.loads(denoise.read_text())
+            for key in ("mask_r_low", "mask_r_high"):
+                if key in data:
+                    knobs[key] = data[key]
+        sam = tune_root / "params" / name / "parameters_sam.json"
+        if sam.is_file():
+            data = json.loads(sam.read_text())
+            for key in _KNOB_KEYS:
+                if key in data:
+                    knobs[key] = data[key]
+    for key in _KNOB_KEYS:
+        if key in entry:
+            knobs[key] = entry[key]
+    overrides = entry.get("overrides") or {}
+    if isinstance(overrides, dict):
+        for patch in overrides.values():
+            if isinstance(patch, dict):
+                for key, value in patch.items():
+                    if key in _KNOB_KEYS:
+                        knobs[key] = value
+    return knobs
+
+
+def load_prior_best(root: Path, tunnel_id: str) -> list[dict]:
+    development = root / "data/development" / tunnel_id
+    if not development.is_dir():
+        return []
+    rows: list[dict] = []
+    for model_dir in sorted(p for p in development.iterdir() if p.is_dir()):
+        tune_root = model_dir / "tune"
+        if not tune_root.is_dir():
+            continue
+        best_entry = None
+        best_miou = float("-inf")
+        for entry in load_completed(tune_root):
+            miou = entry.get("mIoU")
+            if miou is None:
+                continue
+            if float(miou) > best_miou:
+                best_miou = float(miou)
+                best_entry = entry
+        if best_entry is None:
+            continue
+        rows.append(
+            {
+                "model": model_dir.name,
+                "name": best_entry.get("name"),
+                "mIoU": best_entry.get("mIoU"),
+                "parent": best_entry.get("source_arm")
+                or best_entry.get("source_stack"),
+                "classes": best_entry.get("classes") or {},
+                "knobs": _arm_knobs(tune_root, best_entry),
+            }
+        )
+    return rows
+
+
+def attach_arm_quality(root: Path, tune_root: Path, entry: dict) -> dict:
+    quality = entry.get("quality")
+    if isinstance(quality, dict) and "intensity_floor" in quality:
+        return entry
+    name = entry.get("name")
+    if not name:
+        return entry
+    final_csv = tune_root / name / "final.csv"
+    if not final_csv.is_file():
+        return entry
+    src = str(root / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from rsi4tun.quality_proxy import write_arm_measurement
+
+    try:
+        quality = write_arm_measurement(tune_root, name)
+    except ValueError:
+        return entry
+    entry["quality"] = quality
+    result_path = tune_root / f"{name}_result.json"
+    if result_path.is_file():
+        result_path.write_text(json.dumps(entry, indent=2) + "\n")
+    return entry
+
+
 def clear_incomplete_arm(tune_root: Path, name: str) -> None:
     if (tune_root / f"{name}_result.json").is_file():
         return
     arm_dir = tune_root / name
     if arm_dir.exists():
         shutil.rmtree(arm_dir)
-    pred = tune_root / f"{name}_PREDICTION.md"
-    if pred.is_file():
-        pred.unlink()
+    for suffix in ("_PREDICTION.md", "_diff.json", "_stages.log"):
+        path = tune_root / f"{name}{suffix}"
+        if path.is_file():
+            path.unlink()
     params = tune_root / "params" / name
     if params.exists():
         shutil.rmtree(params)
 
 
-def _diagnose(run_dir: Path) -> dict | None:
-    if not (run_dir / "results.pkl").is_file() or not (run_dir / "depth_map.npy").is_file():
-        return None
-    from rsi4tun.seam_diagnosis import diagnose_arm, summarize_vector
-
-    return summarize_vector(diagnose_arm(run_dir))
-
-
-def open_seam_notice(tune_root: Path, history: list[dict]) -> dict | None:
-    names: list[str] = []
-    preferred = "a13_a08_proud_radius_007"
-    if (tune_root / preferred / "results.pkl").is_file():
-        names.append(preferred)
-    for entry in history:
-        name = entry.get("name")
-        if name and name not in names and (tune_root / name / "results.pkl").is_file():
-            names.append(name)
-    for source in names:
-        wrapped = any(
-            entry.get("action") == "sam_replay"
-            and entry.get("source_arm") == source
-            and entry.get("wrap_theta")
-            for entry in history
-        )
-        if wrapped:
-            continue
-        vector = _diagnose(tune_root / source)
-        if vector and vector.get("seam_open"):
-            return {
-                "seam_open": True,
-                "source_arm": source,
-                "vector": vector,
-                "required_action": "sam_replay",
-                "required_override": {"parameters_sam.json": {"wrap_theta": True}},
-                "hint": "Seam is open. Only sam_replay with wrap_theta true is allowed.",
-            }
-    return None
-
-
-def _is_wrap_theta_action(action: dict) -> bool:
-    if action.get("action") != "sam_replay":
-        return False
-    sam = ((action.get("overrides") or {}).get("parameters_sam.json") or {})
-    return bool(sam.get("wrap_theta"))
-
-
 def _clone_source_params(
     family_dir: Path,
     tune_root: Path,
-    source_arm: str,
+    source_arm: str | None,
     dest: Path,
     overrides: dict,
 ) -> Path:
-    source_params = tune_root / "params" / source_arm
-    base = source_params if source_params.is_dir() else family_dir
+    if source_arm:
+        source_params = tune_root / "params" / source_arm
+        base = source_params if source_params.is_dir() else family_dir
+    else:
+        base = family_dir
     return clone_params(base, dest, overrides)
 
 
@@ -164,112 +207,62 @@ def run_episode(
     tunnel_id: str = "1-1",
     target: float = 0.9,
     max_full_runs: int = 12,
+    model_id: str | None = None,
     chat: ChatFn | None = None,
     run_full: RunFullFn | None = None,
-    run_proud: ProudFn | None = None,
-    run_sam: SamReplayFn | None = None,
+    run_replay: ReplayFn | None = None,
+    write_wisdom: bool = True,
 ) -> dict:
     root = root.resolve()
-    tune_root = root / "data/development" / tunnel_id / "tune"
+    if chat is None:
+        client = OpusClient(root)
+        chat = client.complete
+        if model_id is None:
+            model_id = client.model
+    if model_id is None:
+        model_id = "model"
+    slug = model_slug(model_id)
+    tune_root = root / "data/development" / tunnel_id / slug / "tune"
     tune_root.mkdir(parents=True, exist_ok=True)
     family_dir = root / "configs/families/staggered"
     if tunnel_id == "sample":
         family_dir = root / "configs/families/sample"
     scan_path = root / "data/scans" / f"{tunnel_id}.txt"
-    baseline_perf = parse_performance(
-        root / "data/development" / tunnel_id / "baseline/evaluation/performance.md"
-    )
-    baseline_spill = spill_count(
-        root / "data/development" / tunnel_id / "baseline",
-        scan_path,
-    )
-    baseline = {
-        "mIoU": baseline_perf["mIoU"],
-        "classes": baseline_perf["classes"],
-        "spill": baseline_spill,
-    }
-    identity = load_identity(root / ".cursor/rules/private/identity.mdc")
-    experience = (root / "dikw/wisdom/staggered_tune_experience.md").read_text()
-    sample_proxy_path = root / "dikw/wisdom/sample_proxy.json"
-    proxy_json = sample_proxy_path.read_text()
-    system = build_system_prompt(identity, experience, proxy_json)
-    if chat is None:
-        client = OpusClient(root)
-        chat = client.complete
+    identity_path = root / ".cursor/rules/private/identity.mdc"
+    identity = load_identity(identity_path) if identity_path.is_file() else ""
+    experience = load_all_experience_pages(root)
+    system = build_system_prompt(identity, experience)
+    prior_best = load_prior_best(root, tunnel_id)
     if run_full is None:
         run_full = run_full_pipeline
-    if run_proud is None:
-        run_proud = proud_replay
-    if run_sam is None:
-        run_sam = sam_replay
+    if run_replay is None:
+        run_replay = replay_pipeline
 
     history = load_completed(tune_root)
+    if tunnel_id == "1-1":
+        history = [
+            attach_arm_quality(root, tune_root, entry) for entry in history
+        ]
     done_names = {entry["name"] for entry in history}
     for path in sorted(tune_root.glob("*_PREDICTION.md")):
         name = path.name[: -len("_PREDICTION.md")]
         if name not in done_names:
             clear_incomplete_arm(tune_root, name)
-    proxy_rows: list[dict] = [
-        {
-            "run_id": "baseline",
-            "features": dict(DEFAULT_FEATURES),
-            "miou": baseline["mIoU"],
-            "is_baseline": True,
-        }
-    ]
-    seam_rows: list[dict] = [
-        {
-            "run_id": "baseline",
-            "features": {**DEFAULT_FEATURES, "border_area_ratio": 1.0},
-            "miou": baseline["mIoU"],
-            "is_baseline": True,
-        }
-    ]
+
     full_runs = 0
-    best = {"name": "baseline", "mIoU": baseline["mIoU"]}
+    best = {"name": None, "mIoU": 0.0}
     for entry in history:
         if entry.get("action") == "full_run":
             full_runs += 1
-        if entry.get("mIoU", 0) > best["mIoU"] and entry.get("guard_ok", True):
+        if entry.get("kept") and entry.get("mIoU", 0) > best["mIoU"]:
             best = {"name": entry["name"], "mIoU": entry["mIoU"]}
-        pred_path = tune_root / f"{entry['name']}_PREDICTION.md"
-        action = json.loads(pred_path.read_text()) if pred_path.is_file() else entry
-        feats = features_from_action(action, dict(DEFAULT_FEATURES))
-        proxy_rows.append(
-            {
-                "run_id": entry["name"],
-                "features": feats,
-                "miou": entry["mIoU"],
-                "is_baseline": False,
-            }
-        )
-        border = 1.0
-        if entry.get("vector") and "border_area_ratio" in entry["vector"]:
-            border = float(entry["vector"]["border_area_ratio"])
-        elif (tune_root / entry["name"] / "results.pkl").is_file():
-            vector = _diagnose(tune_root / entry["name"])
-            if vector:
-                border = float(vector["border_area_ratio"])
-        seam_rows.append(
-            {
-                "run_id": entry["name"],
-                "features": {**feats, "border_area_ratio": border},
-                "miou": entry["mIoU"],
-                "is_baseline": False,
-            }
-        )
+        elif entry.get("mIoU", 0) > best["mIoU"] and best["name"] is None:
+            best = {"name": entry["name"], "mIoU": entry["mIoU"]}
+
     system_message = {"role": "system", "content": system}
-    notice = open_seam_notice(tune_root, history)
+    notice: dict | None = None
 
     while full_runs < max_full_runs and best["mIoU"] < target:
-        seam_gate = open_seam_notice(tune_root, history)
-        if seam_gate and notice is None:
-            notice = seam_gate
-        elif seam_gate and notice is not None:
-            merged = {**seam_gate, **notice}
-            if "error" in notice:
-                merged["error"] = notice["error"]
-            notice = merged
         raw = chat(
             [
                 system_message,
@@ -277,11 +270,12 @@ def run_episode(
                     "role": "user",
                     "content": evidence_message(
                         tunnel_id,
-                        baseline,
                         history,
                         max_full_runs - full_runs,
                         target,
+                        best,
                         notice,
+                        prior_best=prior_best,
                     ),
                 },
             ]
@@ -296,18 +290,6 @@ def run_episode(
                 "hint": "Choose a new name. Completed arms are in history.",
             }
             continue
-        seam_gate = open_seam_notice(tune_root, history)
-        if seam_gate and not (
-            _is_wrap_theta_action(action)
-            and action.get("source_arm") == seam_gate["source_arm"]
-        ):
-            notice = {
-                "error": "seam_requires_wrap_theta",
-                "source_arm": seam_gate["source_arm"],
-                "vector": seam_gate["vector"],
-                "hint": seam_gate["hint"],
-            }
-            continue
         prediction_path = tune_root / f"{name}_PREDICTION.md"
         seal_prediction(prediction_path, action)
         if not prediction_path.is_file():
@@ -315,6 +297,20 @@ def run_episode(
 
         kind = action.get("action")
         if kind == "stop":
+            if full_runs < max_full_runs and best["mIoU"] < target:
+                notice = {
+                    "error": "stop_rejected_budget_remaining",
+                    "full_runs_left": max_full_runs - full_runs,
+                    "best_miou": best["mIoU"],
+                    "target_miou": target,
+                    "hint": (
+                        "Do not stop while full runs remain and mean IoU is "
+                        "below the target. Try a different mechanism from the "
+                        "loaded experience."
+                    ),
+                }
+                prediction_path.unlink(missing_ok=True)
+                continue
             history.append(
                 {
                     "name": name,
@@ -325,185 +321,135 @@ def run_episode(
             )
             break
 
-        if kind == "full_run":
-            params_dir = clone_params(
-                family_dir,
-                tune_root / "params" / name,
-                action.get("overrides") or {},
-            )
-            run_dir = run_full(
-                root,
-                tune_root,
-                name,
-                params_dir,
-                scan_path,
-                tunnel_id,
-            )
-            full_runs += 1
-        elif kind == "proud_replay":
-            source = action.get("source_arm") or "baseline"
-            if source == "baseline":
-                source_dir = root / "data/development" / tunnel_id / "baseline"
+        overrides = action.get("overrides") or {}
+        source = action.get("source_arm")
+        try:
+            if kind == "full_run":
+                start_stage = 1
+                params_dir = clone_params(
+                    family_dir,
+                    tune_root / "params" / name,
+                    overrides,
+                )
+                run_dir = run_full(
+                    root,
+                    tune_root,
+                    name,
+                    params_dir,
+                    scan_path,
+                    tunnel_id,
+                )
+                full_runs += 1
+            elif kind == "replay":
+                if not source:
+                    notice = {
+                        "error": "replay_requires_source_arm",
+                        "hint": "Name source_arm for a replay.",
+                    }
+                    prediction_path.unlink(missing_ok=True)
+                    continue
+                start_stage = start_stage_from_overrides(overrides)
+                if start_stage == 1:
+                    notice = {
+                        "error": "unfolding_requires_full_run",
+                        "hint": "Unfolding overrides must use full_run.",
+                    }
+                    prediction_path.unlink(missing_ok=True)
+                    continue
+                params_dir = _clone_source_params(
+                    family_dir,
+                    tune_root,
+                    str(source),
+                    tune_root / "params" / name,
+                    overrides,
+                )
+                run_dir = run_replay(
+                    root,
+                    tune_root,
+                    name,
+                    str(source),
+                    params_dir,
+                    scan_path,
+                    tunnel_id,
+                    start_stage,
+                )
             else:
-                source_dir = tune_root / source
-            residual = float(
-                ((action.get("overrides") or {}).get("parameters_sam.json") or {}).get(
-                    "proud_residual_mm", 5
-                )
-            )
-            radius = float(
-                ((action.get("overrides") or {}).get("parameters_sam.json") or {}).get(
-                    "proud_radius_m", 0.10
-                )
-            )
-            run_dir = run_proud(
-                root,
-                source_dir,
-                tune_root / name,
-                scan_path,
-                residual,
-                radius,
-            )
-        elif kind == "sam_replay":
-            source = str(action.get("source_arm") or "")
-            overrides = action.get("overrides") or {
-                "parameters_sam.json": {"wrap_theta": True}
+                raise ValueError(f"unknown_action:{kind}")
+        except ValueError as exc:
+            notice = {
+                "error": str(exc),
+                "hint": (
+                    "Use only keys that exist in the stage parameter files. "
+                    "Proud cut uses proud_residual_mm and proud_radius_m. "
+                    "ring_theta_split uses ring, source_label, theta, "
+                    "below_label, and at_or_above_label."
+                ),
             }
-            params_dir = _clone_source_params(
-                family_dir,
-                tune_root,
-                source,
-                tune_root / "params" / name,
-                overrides,
-            )
-            run_dir = run_sam(
-                root,
-                tune_root,
-                name,
-                source,
-                params_dir,
-                scan_path,
-                tunnel_id,
-            )
-        else:
-            raise ValueError(f"unknown_action:{kind}")
+            prediction_path.unlink(missing_ok=True)
+            clear_incomplete_arm(tune_root, name)
+            continue
+        except Exception as exc:
+            notice = {
+                "error": f"pipeline_failed:{type(exc).__name__}:{exc}",
+                "hint": (
+                    "The stage script failed. Fix the overrides and retry with "
+                    "a new arm name. ring_theta_split fields are ring, "
+                    "source_label, theta, below_label, at_or_above_label."
+                ),
+            }
+            prediction_path.unlink(missing_ok=True)
+            clear_incomplete_arm(tune_root, name)
+            continue
 
-        vector = _diagnose(run_dir)
         metrics = parse_performance(run_dir / "evaluation" / "performance.md")
-        spill = spill_count(run_dir, scan_path)
-        guard_ok, guard_fails = lining_guard(metrics["classes"], baseline["classes"])
-        held = prediction_held(action, metrics["mIoU"])
+        spill = spill_count(run_dir, scan_path) if (run_dir / "only_label.csv").is_file() else 0
+        parent_miou = None
+        if source:
+            for entry in history:
+                if entry.get("name") == source and "mIoU" in entry:
+                    parent_miou = float(entry["mIoU"])
+                    break
+            if parent_miou is None:
+                parent_perf = tune_root / source / "evaluation" / "performance.md"
+                if parent_perf.is_file():
+                    parent_miou = float(parse_performance(parent_perf)["mIoU"])
+        kept = parent_miou is None or metrics["mIoU"] > parent_miou
+        if parent_miou is None and not history:
+            kept = True
+        stop_note = ""
+        if parent_miou is not None and not kept:
+            stop_note = (
+                f"Mean IoU {metrics['mIoU']} did not rise above parent {parent_miou}."
+            )
+        write_arm_diff(tune_root, name, str(source) if source else None)
         record_arm(
             root / "dikw",
             name,
             action,
             metrics,
             spill,
-            guard_ok,
-            guard_fails,
-            held,
+            kept,
         )
-        feats = features_from_action(action, dict(DEFAULT_FEATURES))
-        proxy_rows.append(
-            {
-                "run_id": name,
-                "features": feats,
-                "miou": metrics["mIoU"],
-                "is_baseline": False,
-            }
-        )
-        maybe_refit_1_1_proxy(
-            root / "dikw/wisdom",
-            sample_proxy_path,
-            proxy_rows,
-            feats,
-            metrics["mIoU"],
-        )
-        border = float(vector["border_area_ratio"]) if vector else 1.0
-        seam_rows.append(
-            {
-                "run_id": name,
-                "features": {**feats, "border_area_ratio": border},
-                "miou": metrics["mIoU"],
-                "is_baseline": False,
-            }
-        )
-        rule = None
-        if kind == "sam_replay" and vector is not None:
-            from rsi4tun.seam_diagnosis import compare_sealed_pattern, diagnose_arm
-
-            report = diagnose_arm(run_dir)
-            source_miou = None
-            source = action.get("source_arm")
-            for entry in history:
-                if entry.get("name") == source and "mIoU" in entry:
-                    source_miou = float(entry["mIoU"])
-                    break
-            if source_miou is None and source:
-                source_perf = tune_root / source / "evaluation" / "performance.md"
-                if source_perf.is_file():
-                    source_miou = float(parse_performance(source_perf)["mIoU"])
-            if source_miou is None:
-                source_miou = float(best["mIoU"])
-            rule = compare_sealed_pattern(
-                action,
-                report,
-                baseline_miou=source_miou,
-                observed_miou=float(metrics["mIoU"]),
-            )
-            record_seam_outcome(
-                root / "dikw",
-                name,
-                sealed=action,
-                vector=vector,
-                miou=float(metrics["mIoU"]),
-                rule=rule,
-            )
-            if rule == "both_moved":
-                maybe_refit_seam_proxy(
-                    root / "dikw/wisdom",
-                    seam_rows,
-                    border_area_ratio=border,
-                    baseline_miou=source_miou,
-                    latest_miou=float(metrics["mIoU"]),
-                )
-            elif rule == "metric_not_target":
-                notice = {
-                    "disagreement": "metric_not_target",
-                    "vector": vector,
-                    "mIoU": metrics["mIoU"],
-                    "hint": "Border filled and mean IoU stayed. Do not treat the metric as mean IoU.",
-                }
-            elif rule == "treatment_failed":
-                notice = {
-                    "disagreement": "treatment_failed",
-                    "vector": vector,
-                    "mIoU": metrics["mIoU"],
-                    "hint": "Border stayed short. Do not refit the seam proxy.",
-                }
         entry = {
             "name": name,
             "action": kind,
             "predicted_miou": action.get("predicted_miou"),
             "mIoU": metrics["mIoU"],
             "spill": spill,
-            "guard_ok": guard_ok,
-            "guard_fails": guard_fails,
-            "prediction_held": held,
+            "kept": kept,
             "classes": metrics["classes"],
-            "source_arm": action.get("source_arm"),
-            "wrap_theta": bool(
-                ((action.get("overrides") or {}).get("parameters_sam.json") or {}).get(
-                    "wrap_theta"
-                )
-            ),
-            "vector": vector,
-            "seam_rule": rule,
+            "source_arm": source,
+            "overrides": overrides,
+            "start_stage": start_stage,
+            "rationale": action.get("rationale", ""),
+            "stop_note": stop_note,
         }
+        if tunnel_id == "1-1":
+            entry = attach_arm_quality(root, tune_root, entry)
         history.append(entry)
         done_names.add(name)
         (tune_root / f"{name}_result.json").write_text(json.dumps(entry, indent=2) + "\n")
-        if metrics["mIoU"] > best["mIoU"] and guard_ok:
+        if kept and metrics["mIoU"] > best["mIoU"]:
             best = {"name": name, "mIoU": metrics["mIoU"]}
         (tune_root / "progress.json").write_text(
             json.dumps(
@@ -512,25 +458,54 @@ def run_episode(
                     "full_runs": full_runs,
                     "last": entry,
                     "completed": len(history),
+                    "model_id": model_id,
                 },
                 indent=2,
             )
             + "\n"
         )
-        if metrics["mIoU"] >= target and guard_ok:
+        if metrics["mIoU"] >= target and kept:
             break
+
+    wisdom_path = None
+    proxy_written = False
+    if write_wisdom:
+        wisdom_path = render_experience_page(root, model_id, tunnel_id, history, chat=chat)
+        if tunnel_id == "1-1":
+            src = str(root / "src")
+            if src not in sys.path:
+                sys.path.insert(0, src)
+            from rsi4tun.quality_proxy import maybe_write_quality_proxy
+
+            _, proxy_written = maybe_write_quality_proxy(
+                path=root / "dikw/wisdom/1_1_quality_proxy.json",
+                development_case=root / "data/development" / tunnel_id,
+            )
 
     summary = {
         "tunnel_id": tunnel_id,
+        "model_id": model_id,
         "target": target,
         "reached_target": best["mIoU"] >= target,
         "best": best,
         "full_runs": full_runs,
         "history": history,
+        "tune_root": str(tune_root),
+        "wisdom_path": str(wisdom_path) if wisdom_path else None,
+        "proxy_written": proxy_written,
     }
     (tune_root / "episode_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (tune_root / "progress.json").write_text(
-        json.dumps({"best": best, "full_runs": full_runs, "completed": len(history), "done": True}, indent=2)
+        json.dumps(
+            {
+                "best": best,
+                "full_runs": full_runs,
+                "completed": len(history),
+                "done": True,
+                "model_id": model_id,
+            },
+            indent=2,
+        )
         + "\n"
     )
     return summary

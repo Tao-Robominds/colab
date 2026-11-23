@@ -103,3 +103,187 @@ The 0.899 figure below is the earlier relabel of frozen `a13_a08_proud_radius_00
 On pred_ring 2 only, lining labels cycle +1 (1→2→…→6→1). Mean IoU is 0.890. The rows that were B2 on that ring are then split by `final.csv` theta: below 12.4 becomes B1, and 12.4 and above becomes K. Mean IoU is 0.899. Class IoU: background 0.884, K 0.907, B1 0.934, A1 0.922, A2 0.806, A3 0.904, B2 0.935.
 
 The ring, the direction, and the cut were chosen on this scan. The stage-6 best is `a45_a44_intensity_m1400` at 0.917.
+
+## baseline_1_1_default
+
+Arm `baseline_1_1_default` scored mean IoU 0.784. Spill was 90957. Kept: True. Background IoU was 0.808. K-block IoU was 0.717. B1-block IoU was 0.867. A1-block IoU was 0.786. A2-block IoU was 0.618. A3-block IoU was 0.822. B2-block IoU was 0.872.
+
+## replay_proud_cut_5mm_r010
+
+Arm `replay_proud_cut_5mm_r010` scored mean IoU 0.799. Spill was 59316. Kept: True. Background IoU was 0.845. K-block IoU was 0.726. B1-block IoU was 0.876. A1-block IoU was 0.796. A2-block IoU was 0.632. A3-block IoU was 0.831. B2-block IoU was 0.887.
+
+## replay_proud_cut_3mm_r010
+
+Arm `replay_proud_cut_3mm_r010` scored mean IoU 0.768. Spill was 52233. Kept: False. Background IoU was 0.789. K-block IoU was 0.697. B1-block IoU was 0.841. A1-block IoU was 0.773. A2-block IoU was 0.615. A3-block IoU was 0.806. B2-block IoU was 0.854.
+
+## full_mirror_k_geometry_proud5mm
+
+Arm `full_mirror_k_geometry_proud5mm` scored mean IoU 0.813. Spill was 58724. Kept: True. Background IoU was 0.840. K-block IoU was 0.811. B1-block IoU was 0.880. A1-block IoU was 0.797. A2-block IoU was 0.636. A3-block IoU was 0.830. B2-block IoU was 0.893.
+
+## replay_dark_cut_from_mirror_k_proud5
+
+Arm `replay_dark_cut_from_mirror_k_proud5` scored mean IoU 0.044. Spill was 2. Kept: False. Background IoU was 0.305. K-block IoU was 0.000. B1-block IoU was 0.000. A1-block IoU was 0.000. A2-block IoU was 0.000. A3-block IoU was 0.000. B2-block IoU was 0.000.
+
+## replay_dark_cut_floor10_from_mirror_k_proud5
+
+Arm `replay_dark_cut_floor10_from_mirror_k_proud5` scored mean IoU 0.044. Spill was 2. Kept: False. Background IoU was 0.305. K-block IoU was 0.000. B1-block IoU was 0.000. A1-block IoU was 0.000. A2-block IoU was 0.000. A3-block IoU was 0.000. B2-block IoU was 0.000.
+
+## replay_proud_cut_7mm_r010_from_mirror_k_proud5
+
+Arm `replay_proud_cut_7mm_r010_from_mirror_k_proud5` scored mean IoU 0.813. Spill was 64502. Kept: False. Background IoU was 0.841. K-block IoU was 0.813. B1-block IoU was 0.882. A1-block IoU was 0.797. A2-block IoU was 0.634. A3-block IoU was 0.829. B2-block IoU was 0.896.
+
+## replay_ring_shift_null_control_from_mirror_k_proud5
+
+Arm `replay_ring_shift_null_control_from_mirror_k_proud5` scored mean IoU 0.813. Spill was 58724. Kept: False. Background IoU was 0.840. K-block IoU was 0.811. B1-block IoU was 0.880. A1-block IoU was 0.797. A2-block IoU was 0.636. A3-block IoU was 0.830. B2-block IoU was 0.893.
+
+## replay_ring_shift_probe_ring0_phase1_from_mirror_k_proud5
+
+Arm `replay_ring_shift_probe_ring0_phase1_from_mirror_k_proud5` scored mean IoU 0.789. Spill was 58724. Kept: False. Background IoU was 0.840. K-block IoU was 0.773. B1-block IoU was 0.857. A1-block IoU was 0.755. A2-block IoU was 0.603. A3-block IoU was 0.815. B2-block IoU was 0.877.
+
+## replay_dark_cut_null_floor0_from_mirror_k_proud5
+
+Arm `replay_dark_cut_null_floor0_from_mirror_k_proud5` scored mean IoU 0.044. Spill was 2. Kept: False. Background IoU was 0.305. K-block IoU was 0.000. B1-block IoU was 0.000. A1-block IoU was 0.000. A2-block IoU was 0.000. A3-block IoU was 0.000. B2-block IoU was 0.000.
+
+## replay_ring_shift_probe_ring1_phase3_from_mirror_k_proud5
+
+Arm `replay_ring_shift_probe_ring1_phase3_from_mirror_k_proud5` scored mean IoU 0.802. Spill was 58724. Kept: False. Background IoU was 0.840. K-block IoU was 0.807. B1-block IoU was 0.874. A1-block IoU was 0.768. A2-block IoU was 0.623. A3-block IoU was 0.819. B2-block IoU was 0.881.
+
+## replay_theta_split_probe_ring2_A2_from_mirror_k_proud5
+
+Arm `replay_theta_split_probe_ring2_A2_from_mirror_k_proud5` scored mean IoU 0.813. Spill was 58724. Kept: False. Background IoU was 0.840. K-block IoU was 0.811. B1-block IoU was 0.880. A1-block IoU was 0.792. A2-block IoU was 0.645. A3-block IoU was 0.830. B2-block IoU was 0.893.
+
+## full_mirror_k_proud5_dark_null0_defect_diagnostic
+
+Arm `full_mirror_k_proud5_dark_null0_defect_diagnostic` scored mean IoU 0.044. Spill was 2. Kept: True. Background IoU was 0.305. K-block IoU was 0.000. B1-block IoU was 0.000. A1-block IoU was 0.000. A2-block IoU was 0.000. A3-block IoU was 0.000. B2-block IoU was 0.000.
+
+## full_mirror_k_proud5_denoise_band_2p55_3p05
+
+Arm `full_mirror_k_proud5_denoise_band_2p55_3p05` scored mean IoU 0.844. Spill was 38222. Kept: True. Background IoU was 0.885. K-block IoU was 0.842. B1-block IoU was 0.864. A1-block IoU was 0.829. A2-block IoU was 0.715. A3-block IoU was 0.867. B2-block IoU was 0.904.
+
+## replay_dark_cut_floor_m1213_from_denoise_band_2p55_3p05
+
+Arm `replay_dark_cut_floor_m1213_from_denoise_band_2p55_3p05` scored mean IoU 0.764. Spill was 8636. Kept: False. Background IoU was 0.787. K-block IoU was 0.834. B1-block IoU was 0.856. A1-block IoU was 0.782. A2-block IoU was 0.471. A3-block IoU was 0.730. B2-block IoU was 0.891.
+
+## full_mirror_k_proud5_denoise_band_2p45_3p15
+
+Arm `full_mirror_k_proud5_denoise_band_2p45_3p15` scored mean IoU 0.839. Spill was 43085. Kept: True. Background IoU was 0.880. K-block IoU was 0.847. B1-block IoU was 0.865. A1-block IoU was 0.831. A2-block IoU was 0.692. A3-block IoU was 0.856. B2-block IoU was 0.905.
+
+## full_mirror_k_proud5_denoise_2p55_3p05_angle0_probe
+
+Arm `full_mirror_k_proud5_denoise_2p55_3p05_angle0_probe` scored mean IoU 0.290. Spill was 10352. Kept: True. Background IoU was 0.372. K-block IoU was 0.876. B1-block IoU was 0.000. A1-block IoU was 0.000. A2-block IoU was 0.000. A3-block IoU was 0.448. B2-block IoU was 0.336.
+
+## full_mirror_off_proud5_denoise_band_2p55_3p05
+
+Arm `full_mirror_off_proud5_denoise_band_2p55_3p05` scored mean IoU 0.835. Spill was 37487. Kept: True. Background IoU was 0.900. K-block IoU was 0.772. B1-block IoU was 0.862. A1-block IoU was 0.830. A2-block IoU was 0.712. A3-block IoU was 0.868. B2-block IoU was 0.898.
+
+## full_mirror_off_proud5_denoise_band_2p45_3p15
+
+Arm `full_mirror_off_proud5_denoise_band_2p45_3p15` scored mean IoU 0.829. Spill was 42722. Kept: True. Background IoU was 0.892. K-block IoU was 0.771. B1-block IoU was 0.860. A1-block IoU was 0.832. A2-block IoU was 0.695. A3-block IoU was 0.857. B2-block IoU was 0.898.
+
+## replay_dark_cut_floor_m1214_from_mirror_off_denoise_band_2p55_3p05
+
+Arm `replay_dark_cut_floor_m1214_from_mirror_off_denoise_band_2p55_3p05` scored mean IoU 0.757. Spill was 8677. Kept: False. Background IoU was 0.800. K-block IoU was 0.767. B1-block IoU was 0.854. A1-block IoU was 0.784. A2-block IoU was 0.477. A3-block IoU was 0.734. B2-block IoU was 0.886.
+
+## replay_ring_shift_probe_ring0_phase5_from_mirror_off_denoise_2p55_3p05
+
+Arm `replay_ring_shift_probe_ring0_phase5_from_mirror_off_denoise_2p55_3p05` scored mean IoU 0.811. Spill was 37487. Kept: False. Background IoU was 0.900. K-block IoU was 0.732. B1-block IoU was 0.835. A1-block IoU was 0.807. A2-block IoU was 0.689. A3-block IoU was 0.834. B2-block IoU was 0.881.
+
+## replay_proud_ablation_1000mm_from_mirror_k_proud5_denoise_2p55_3p05
+
+Arm `replay_proud_ablation_1000mm_from_mirror_k_proud5_denoise_2p55_3p05` scored mean IoU 0.825. Spill was 76575. Kept: False. Background IoU was 0.837. K-block IoU was 0.824. B1-block IoU was 0.849. A1-block IoU was 0.821. A2-block IoU was 0.709. A3-block IoU was 0.857. B2-block IoU was 0.878.
+
+## replay_theta_split_probe_ring0_K_pi_from_mirror_off_denoise_2p55_3p05
+
+Arm `replay_theta_split_probe_ring0_K_pi_from_mirror_off_denoise_2p55_3p05` scored mean IoU 0.832. Spill was 37487. Kept: False. Background IoU was 0.900. K-block IoU was 0.761. B1-block IoU was 0.857. A1-block IoU was 0.830. A2-block IoU was 0.712. A3-block IoU was 0.868. B2-block IoU was 0.898.
+
+## replay_angle_probe_180_from_mirror_k_proud5_denoise_2p55_3p05
+
+Arm `replay_angle_probe_180_from_mirror_k_proud5_denoise_2p55_3p05` scored mean IoU 0.290. Spill was 9842. Kept: False. Background IoU was 0.373. K-block IoU was 0.872. B1-block IoU was 0.000. A1-block IoU was 0.000. A2-block IoU was 0.000. A3-block IoU was 0.450. B2-block IoU was 0.336.
+
+## replay_angle_diag_90_from_mirror_k_proud5_denoise_2p55_3p05
+
+Arm `replay_angle_diag_90_from_mirror_k_proud5_denoise_2p55_3p05` scored mean IoU 0.655. Spill was 34445. Kept: False. Background IoU was 0.623. K-block IoU was 0.532. B1-block IoU was 0.592. A1-block IoU was 0.716. A2-block IoU was 0.520. A3-block IoU was 0.746. B2-block IoU was 0.854.
+
+## full_mirror_k_proud5_denoise_outer_only_2p55_3p15
+
+Arm `full_mirror_k_proud5_denoise_outer_only_2p55_3p15` scored mean IoU 0.845. Spill was 38163. Kept: True. Background IoU was 0.885. K-block IoU was 0.847. B1-block IoU was 0.867. A1-block IoU was 0.828. A2-block IoU was 0.714. A3-block IoU was 0.868. B2-block IoU was 0.907.
+
+## full_mirror_off_proud5_denoise_outer_only_2p55_3p15
+
+Arm `full_mirror_off_proud5_denoise_outer_only_2p55_3p15` scored mean IoU 0.835. Spill was 38121. Kept: True. Background IoU was 0.899. K-block IoU was 0.772. B1-block IoU was 0.860. A1-block IoU was 0.831. A2-block IoU was 0.714. A3-block IoU was 0.868. B2-block IoU was 0.897.
+
+## replay_proud_radius_0p05_from_mirror_k_proud5_denoise_outer_only_2p55_3p15
+
+Arm `replay_proud_radius_0p05_from_mirror_k_proud5_denoise_outer_only_2p55_3p15` scored mean IoU 0.846. Spill was 40753. Kept: True. Background IoU was 0.885. K-block IoU was 0.847. B1-block IoU was 0.868. A1-block IoU was 0.828. A2-block IoU was 0.717. A3-block IoU was 0.868. B2-block IoU was 0.906.
+
+## replay_angle_diag_45_from_proud_radius_0p05_best
+
+Arm `replay_angle_diag_45_from_proud_radius_0p05_best` scored mean IoU 0.842. Spill was 40917. Kept: False. Background IoU was 0.860. K-block IoU was 0.834. B1-block IoU was 0.877. A1-block IoU was 0.829. A2-block IoU was 0.720. A3-block IoU was 0.871. B2-block IoU was 0.902.
+
+## replay_proud_radius_0p05_from_mirror_off_proud5_denoise_outer_only_2p55_3p15
+
+Arm `replay_proud_radius_0p05_from_mirror_off_proud5_denoise_outer_only_2p55_3p15` scored mean IoU 0.835. Spill was 40788. Kept: False. Background IoU was 0.899. K-block IoU was 0.772. B1-block IoU was 0.861. A1-block IoU was 0.831. A2-block IoU was 0.717. A3-block IoU was 0.868. B2-block IoU was 0.896.
+
+## full_mirror_k_proud5_r005_denoise_outer_2p55_3p25
+
+Arm `full_mirror_k_proud5_r005_denoise_outer_2p55_3p25` scored mean IoU 0.845. Spill was 40545. Kept: True. Background IoU was 0.885. K-block IoU was 0.850. B1-block IoU was 0.868. A1-block IoU was 0.829. A2-block IoU was 0.710. A3-block IoU was 0.864. B2-block IoU was 0.907.
+
+## replay_angle_diag_60_from_proud_radius_0p05_best
+
+Arm `replay_angle_diag_60_from_proud_radius_0p05_best` scored mean IoU 0.839. Spill was 39597. Kept: False. Background IoU was 0.835. K-block IoU was 0.836. B1-block IoU was 0.884. A1-block IoU was 0.828. A2-block IoU was 0.715. A3-block IoU was 0.872. B2-block IoU was 0.905.
+
+## full_mirror_off_proud5_r005_denoise_outer_2p55_3p25
+
+Arm `full_mirror_off_proud5_r005_denoise_outer_2p55_3p25` scored mean IoU 0.834. Spill was 41700. Kept: True. Background IoU was 0.897. K-block IoU was 0.774. B1-block IoU was 0.862. A1-block IoU was 0.829. A2-block IoU was 0.709. A3-block IoU was 0.870. B2-block IoU was 0.898.
+
+## replay_angle_bracket_52p5_from_proud_radius_0p05_best
+
+Arm `replay_angle_bracket_52p5_from_proud_radius_0p05_best` scored mean IoU 0.839. Spill was 41353. Kept: False. Background IoU was 0.846. K-block IoU was 0.831. B1-block IoU was 0.881. A1-block IoU was 0.830. A2-block IoU was 0.719. A3-block IoU was 0.868. B2-block IoU was 0.901.
+
+## full_repeat_best_pack_mirror_k_proud5_r005_denoise_2p55_3p15_noise_floor
+
+Arm `full_repeat_best_pack_mirror_k_proud5_r005_denoise_2p55_3p15_noise_floor` scored mean IoU 0.845. Spill was 41423. Kept: True. Background IoU was 0.884. K-block IoU was 0.850. B1-block IoU was 0.869. A1-block IoU was 0.829. A2-block IoU was 0.710. A3-block IoU was 0.868. B2-block IoU was 0.905.
+
+## full_mirror_k_proud5_r005_denoise_2p55_3p05_replicate_outer_edge
+
+Arm `full_mirror_k_proud5_r005_denoise_2p55_3p05_replicate_outer_edge` scored mean IoU 0.846. Spill was 39981. Kept: True. Background IoU was 0.889. K-block IoU was 0.846. B1-block IoU was 0.867. A1-block IoU was 0.832. A2-block IoU was 0.715. A3-block IoU was 0.871. B2-block IoU was 0.903.
+
+## replay_angle45_x_mirror_off_from_mirror_off_proud5_denoise_outer_only_2p55_3p15
+
+Arm `replay_angle45_x_mirror_off_from_mirror_off_proud5_denoise_outer_only_2p55_3p15` scored mean IoU 0.836. Spill was 37993. Kept: True. Background IoU was 0.884. K-block IoU was 0.783. B1-block IoU was 0.867. A1-block IoU was 0.831. A2-block IoU was 0.714. A3-block IoU was 0.869. B2-block IoU was 0.902.
+
+## full_transfer_grok_a45_pack_mask272_278_ring2_shift_theta_dark_m1400
+
+Arm `full_transfer_grok_a45_pack_mask272_278_ring2_shift_theta_dark_m1400` scored mean IoU 0.917. Spill was 19039. Kept: True. Background IoU was 0.916. K-block IoU was 0.897. B1-block IoU was 0.937. A1-block IoU was 0.942. A2-block IoU was 0.876. A3-block IoU was 0.917. B2-block IoU was 0.937.
+
+## replay_dark_floor_m1350_from_transfer_a45_pack
+
+Arm `replay_dark_floor_m1350_from_transfer_a45_pack` scored mean IoU 0.916. Spill was 15649. Kept: False. Background IoU was 0.913. K-block IoU was 0.896. B1-block IoU was 0.937. A1-block IoU was 0.943. A2-block IoU was 0.878. A3-block IoU was 0.911. B2-block IoU was 0.935.
+
+## replay_theta_split_ring2_theta12p8_from_transfer_a45_pack
+
+Arm `replay_theta_split_ring2_theta12p8_from_transfer_a45_pack` scored mean IoU 0.916. Spill was 19039. Kept: False. Background IoU was 0.916. K-block IoU was 0.890. B1-block IoU was 0.935. A1-block IoU was 0.942. A2-block IoU was 0.876. A3-block IoU was 0.917. B2-block IoU was 0.937.
+
+## replay_proud_r010_6mm_from_transfer_a45_pack
+
+Arm `replay_proud_r010_6mm_from_transfer_a45_pack` scored mean IoU 0.919. Spill was 20020. Kept: True. Background IoU was 0.919. K-block IoU was 0.899. B1-block IoU was 0.938. A1-block IoU was 0.943. A2-block IoU was 0.876. A3-block IoU was 0.918. B2-block IoU was 0.939.
+
+## replay_theta_split_ring2_theta12p0_from_proud_r010_6mm_pack
+
+Arm `replay_theta_split_ring2_theta12p0_from_proud_r010_6mm_pack` scored mean IoU 0.917. Spill was 20020. Kept: False. Background IoU was 0.919. K-block IoU was 0.890. B1-block IoU was 0.935. A1-block IoU was 0.943. A2-block IoU was 0.876. A3-block IoU was 0.918. B2-block IoU was 0.939.
+
+## replay_proud_r010_7mm_from_proud_r010_6mm_pack
+
+Arm `replay_proud_r010_7mm_from_proud_r010_6mm_pack` scored mean IoU 0.919. Spill was 21919. Kept: False. Background IoU was 0.919. K-block IoU was 0.899. B1-block IoU was 0.938. A1-block IoU was 0.942. A2-block IoU was 0.875. A3-block IoU was 0.917. B2-block IoU was 0.939.
+
+## replay_angle_6p5_from_proud_r010_6mm_pack
+
+Arm `replay_angle_6p5_from_proud_r010_6mm_pack` scored mean IoU 0.919. Spill was 19993. Kept: False. Background IoU was 0.919. K-block IoU was 0.901. B1-block IoU was 0.938. A1-block IoU was 0.941. A2-block IoU was 0.875. A3-block IoU was 0.917. B2-block IoU was 0.940.
+
+## full_a45_pack_mask_narrow_2p74_2p77_proud_r010_6mm
+
+Arm `full_a45_pack_mask_narrow_2p74_2p77_proud_r010_6mm` scored mean IoU 0.888. Spill was 20793. Kept: True. Background IoU was 0.920. K-block IoU was 0.814. B1-block IoU was 0.917. A1-block IoU was 0.915. A2-block IoU was 0.838. A3-block IoU was 0.891. B2-block IoU was 0.920.
+
+## full_a45_pack_mask_wide_2p71_2p79_proud_r010_6mm
+
+Arm `full_a45_pack_mask_wide_2p71_2p79_proud_r010_6mm` scored mean IoU 0.920. Spill was 19604. Kept: True. Background IoU was 0.919. K-block IoU was 0.901. B1-block IoU was 0.940. A1-block IoU was 0.944. A2-block IoU was 0.881. A3-block IoU was 0.919. B2-block IoU was 0.938.

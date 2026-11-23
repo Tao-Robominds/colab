@@ -1,8 +1,12 @@
+import sys
 import unittest
+from pathlib import Path
 
 import numpy as np
 
-from rsi4tun.ring_theta_split import split_ring_source_by_theta
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sam4tun" / "staggered"))
+
+from helpers.ring_theta_split import split_ring_source_by_theta
 
 
 class RingThetaSplitTests(unittest.TestCase):

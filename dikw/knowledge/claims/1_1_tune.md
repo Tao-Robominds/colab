@@ -2,7 +2,7 @@
 
 Status: proposed. The measurements support these relations on `data/scans/1-1.txt`, family `staggered`. They are not accepted beyond that scan. They are not accepted wisdom.
 
-Scores: [`dikw/data/1_1_tune.md`](../../data/1_1_tune.md). Arm controls: [`dikw/information/1_1_tune.md`](../../information/1_1_tune.md). The tune experience that uses these relations: [`dikw/wisdom/staggered_tune_experience.md`](../../wisdom/staggered_tune_experience.md).
+Scores: [`dikw/data/1_1_tune.md`](../../data/1_1_tune.md). Arm controls: [`dikw/information/1_1_tune.md`](../../information/1_1_tune.md). The tune experience that uses these relations: [`dikw/wisdom/staggered_tune_experience_grok.md`](../../wisdom/staggered_tune_experience_grok.md).
 
 Mean IoU is the mean of the seven class Jaccard scores. The lining guard fails when a lining class falls more than 0.02 below the comparison arm.
 

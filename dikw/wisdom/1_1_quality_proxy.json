@@ -1,0 +1,1762 @@
+{
+  "proxy_id": "1_1_quality_v1",
+  "target": "final_3d_semantic_miou",
+  "status": "development_fit_pending",
+  "scope": {
+    "family": "staggered",
+    "scan": "data/scans/1-1.txt",
+    "case_id": "1-1",
+    "group_id": "1-1",
+    "rows": [
+      "data/development/1-1/grok/tune",
+      "data/development/1-1/opus/tune"
+    ]
+  },
+  "feature_ids": [
+    "lining_frac",
+    "lining_r_residual",
+    "proud_frac",
+    "intensity_contrast",
+    "low_intensity_frac",
+    "ring_concentration",
+    "theta_breaks"
+  ],
+  "safeguard_ids": [
+    "surface_support",
+    "joint_agreement",
+    "ring_coverage_min"
+  ],
+  "centres": [
+    0.6506503749224529,
+    0.0015487340259320117,
+    0.011486741573033707,
+    56.06741573033708,
+    0.09959982528697447,
+    0.37229044569792386,
+    0.025151383919806338
+  ],
+  "scales": [
+    0.1603887543807004,
+    0.0007313205850841566,
+    0.007000243298385157,
+    62.19284935825885,
+    0.02824504943712311,
+    0.11156410700889521,
+    0.09043494452137343
+  ],
+  "weights": [
+    0.10185974747414314,
+    0.14853386498805496,
+    -0.006048123478824819,
+    -0.1970664135918967,
+    -0.0024044389939802645,
+    -0.23241440989270667,
+    -0.19483628842025055
+  ],
+  "intercept": 0.7861573033707868,
+  "evidence_contract_digest": "1-1-quality-proxy-v1",
+  "backend": "1_1_quality",
+  "validation_receipt": "development_fit_pending",
+  "fit_rows_digest": "8af80832b012a3b66d2fc7f63b4a1641fd8c74e222758f114886f945b109b28b",
+  "n_rows": 89,
+  "in_sample_mae": 0.02895984137153567,
+  "leave_one_arm_out_mae": 0.04236227982473523,
+  "best_run_id": "grok/a45_a44_intensity_m1400",
+  "best_observed_miou": 0.917,
+  "best_proxy_score": 0.8993971152390724,
+  "equation": "clip(intercept + sum(weight_i * (x_i - centre_i) / scale_i), 0, 1)",
+  "arms": [
+    {
+      "run_id": "grok/a01_mirror_k",
+      "features": {
+        "lining_frac": 0.7244928653148607,
+        "lining_r_residual": 0.0014654261468742824,
+        "proud_frac": 0.03656,
+        "intensity_contrast": 93.0,
+        "low_intensity_frac": 0.12806263900749987,
+        "ring_concentration": 0.33611540710074683,
+        "theta_breaks": 0.006594333254352138
+      },
+      "safeguards": {
+        "surface_support": 0.9074345165957148,
+        "joint_agreement": 0.7952670429874077,
+        "ring_coverage_min": 0.5279242976478844
+      },
+      "mIoU": 0.796,
+      "proxy_score": 0.7903623938143857
+    },
+    {
+      "run_id": "grok/a03_template_scale_103",
+      "features": {
+        "lining_frac": 0.7337357495594304,
+        "lining_r_residual": 0.0014725461141429363,
+        "proud_frac": 0.03792,
+        "intensity_contrast": 92.0,
+        "low_intensity_frac": 0.12794365763133322,
+        "ring_concentration": 0.3416817932144902,
+        "theta_breaks": 0.019745840163021926
+      },
+      "safeguards": {
+        "surface_support": 0.9023508265248494,
+        "joint_agreement": 0.7421248568155785,
+        "ring_coverage_min": 0.7381875454325175
+      },
+      "mIoU": 0.774,
+      "proxy_score": 0.759752022833317
+    },
+    {
+      "run_id": "grok/a04_scale097_mirror_proud",
+      "features": {
+        "lining_frac": 0.6780824049132189,
+        "lining_r_residual": 0.001399683232904625,
+        "proud_frac": 0.01276,
+        "intensity_contrast": 109.0,
+        "low_intensity_frac": 0.11943151233413565,
+        "ring_concentration": 0.33606529058718804,
+        "theta_breaks": 0.002381700828088467
+      },
+      "safeguards": {
+        "surface_support": 0.9334018626827864,
+        "joint_agreement": 0.7424534360950545,
+        "ring_coverage_min": 0.2471316931982634
+      },
+      "mIoU": 0.8,
+      "proxy_score": 0.7273151491258689
+    },
+    {
+      "run_id": "grok/a06_mid_mask_mirror_proud",
+      "features": {
+        "lining_frac": 0.6972174883543393,
+        "lining_r_residual": 0.0013820635116839064,
+        "proud_frac": 0.00904,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10677383002384025,
+        "ring_concentration": 0.34329053088558337,
+        "theta_breaks": 0.007044217902132234
+      },
+      "safeguards": {
+        "surface_support": 0.9442331509671853,
+        "joint_agreement": 0.7590285110876452,
+        "ring_coverage_min": 0.6322686986597492
+      },
+      "mIoU": 0.846,
+      "proxy_score": 0.857671968776607
+    },
+    {
+      "run_id": "grok/a07_mid_mask_proud5_kh1120",
+      "features": {
+        "lining_frac": 0.6949630377982207,
+        "lining_r_residual": 0.0013912243832858717,
+        "proud_frac": 0.01044,
+        "intensity_contrast": 59.0,
+        "low_intensity_frac": 0.10664782114867113,
+        "ring_concentration": 0.34627575702820707,
+        "theta_breaks": 0.0053954499118668555
+      },
+      "safeguards": {
+        "surface_support": 0.9397179739376635,
+        "joint_agreement": 0.7412171507607193,
+        "ring_coverage_min": 0.5903818269695505
+      },
+      "mIoU": 0.848,
+      "proxy_score": 0.8700783680290131
+    },
+    {
+      "run_id": "grok/a08_mid_mask_proud5_kh1120_ab3239_scale100",
+      "features": {
+        "lining_frac": 0.6957663835335388,
+        "lining_r_residual": 0.0013905224245438497,
+        "proud_frac": 0.00852,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10681836986151269,
+        "ring_concentration": 0.343460184005671,
+        "theta_breaks": 0.00518796303129102
+      },
+      "safeguards": {
+        "surface_support": 0.9408877827197598,
+        "joint_agreement": 0.7435344827586207,
+        "ring_coverage_min": 0.6039414797560784
+      },
+      "mIoU": 0.848,
+      "proxy_score": 0.868896942185649
+    },
+    {
+      "run_id": "grok/a09_a08_outlier_interp",
+      "features": {
+        "lining_frac": 0.6957155585612591,
+        "lining_r_residual": 0.0013901032503476074,
+        "proud_frac": 0.0084,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10475903654873873,
+        "ring_concentration": 0.3432379120495872,
+        "theta_breaks": 0.005295687041593954
+      },
+      "safeguards": {
+        "surface_support": 0.9430780733658399,
+        "joint_agreement": 0.7421171171171171,
+        "ring_coverage_min": 0.5928413340456384
+      },
+      "mIoU": 0.848,
+      "proxy_score": 0.8692894740367543
+    },
+    {
+      "run_id": "grok/a10_a08_mask_wide_270_280",
+      "features": {
+        "lining_frac": 0.6956253183043545,
+        "lining_r_residual": 0.0013942123052714805,
+        "proud_frac": 0.00972,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.1066074204406935,
+        "ring_concentration": 0.3429284540488169,
+        "theta_breaks": 0.005423117211351716
+      },
+      "safeguards": {
+        "surface_support": 0.9400236338762167,
+        "joint_agreement": 0.7398955182843002,
+        "ring_coverage_min": 0.5964803792739172
+      },
+      "mIoU": 0.848,
+      "proxy_score": 0.8564645113802046
+    },
+    {
+      "run_id": "grok/a11_a08_proud_radius_015",
+      "features": {
+        "lining_frac": 0.697368926026846,
+        "lining_r_residual": 0.0014064507719706576,
+        "proud_frac": 0.01284,
+        "intensity_contrast": 105.0,
+        "low_intensity_frac": 0.12033998261266628,
+        "ring_concentration": 0.34170270918749746,
+        "theta_breaks": 0.0049975569978068755
+      },
+      "safeguards": {
+        "surface_support": 0.931836148549407,
+        "joint_agreement": 0.7556547619047619,
+        "ring_coverage_min": 0.43226153639176645
+      },
+      "mIoU": 0.811,
+      "proxy_score": 0.7360864648026376
+    },
+    {
+      "run_id": "grok/a12_a08_smoothing_offset_m005",
+      "features": {
+        "lining_frac": 0.6969778849135924,
+        "lining_r_residual": 0.0013872917732968837,
+        "proud_frac": 0.00848,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10744674280807469,
+        "ring_concentration": 0.34177410331116803,
+        "theta_breaks": 0.005564389691815555
+      },
+      "safeguards": {
+        "surface_support": 0.9408119484814008,
+        "joint_agreement": 0.7436480342337524,
+        "ring_coverage_min": 0.6122733972949909
+      },
+      "mIoU": 0.847,
+      "proxy_score": 0.8653555018374676
+    },
+    {
+      "run_id": "grok/a13_a08_proud_radius_007",
+      "features": {
+        "lining_frac": 0.696098820342021,
+        "lining_r_residual": 0.001385803843717559,
+        "proud_frac": 0.00964,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10678523745946977,
+        "ring_concentration": 0.3455166298433161,
+        "theta_breaks": 0.005562476158687774
+      },
+      "safeguards": {
+        "surface_support": 0.9427726552069426,
+        "joint_agreement": 0.7416287168497188,
+        "ring_coverage_min": 0.5863595398398982
+      },
+      "mIoU": 0.849,
+      "proxy_score": 0.8494193940337266
+    },
+    {
+      "run_id": "grok/a14_ab3100",
+      "features": {
+        "lining_frac": 0.7028917334738454,
+        "lining_r_residual": 0.0013962332942096811,
+        "proud_frac": 0.01052,
+        "intensity_contrast": 61.0,
+        "low_intensity_frac": 0.10770335260081487,
+        "ring_concentration": 0.34274348098888124,
+        "theta_breaks": 0.020874990592530396
+      },
+      "safeguards": {
+        "surface_support": 0.937423725712127,
+        "joint_agreement": 0.7121801215891418,
+        "ring_coverage_min": 0.820389596096702
+      },
+      "mIoU": 0.804,
+      "proxy_score": 0.8436437000014935
+    },
+    {
+      "run_id": "grok/a15_ab3400",
+      "features": {
+        "lining_frac": 0.6718335264336532,
+        "lining_r_residual": 0.0013995155913824053,
+        "proud_frac": 0.01104,
+        "intensity_contrast": 61.0,
+        "low_intensity_frac": 0.10779361133840762,
+        "ring_concentration": 0.3572967398810528,
+        "theta_breaks": 0.00054345308857359
+      },
+      "safeguards": {
+        "surface_support": 0.9381613685136867,
+        "joint_agreement": 0.7713068181818182,
+        "ring_coverage_min": 0.25506541349832335
+      },
+      "mIoU": 0.748,
+      "proxy_score": 0.8376140470291444
+    },
+    {
+      "run_id": "grok/a16_angle_850",
+      "features": {
+        "lining_frac": 0.6966205542411364,
+        "lining_r_residual": 0.0013906023279950386,
+        "proud_frac": 0.01052,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10723682153402213,
+        "ring_concentration": 0.3447301137888965,
+        "theta_breaks": 0.005196491400476767
+      },
+      "safeguards": {
+        "surface_support": 0.9396968762981922,
+        "joint_agreement": 0.7439828080229226,
+        "ring_coverage_min": 0.6002789180086306
+      },
+      "mIoU": 0.848,
+      "proxy_score": 0.8523535646732272
+    },
+    {
+      "run_id": "grok/a17_angle_650",
+      "features": {
+        "lining_frac": 0.6962336621052119,
+        "lining_r_residual": 0.0013903987039751708,
+        "proud_frac": 0.01076,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10695971896536827,
+        "ring_concentration": 0.34295249508369247,
+        "theta_breaks": 0.005168093392170242
+      },
+      "safeguards": {
+        "surface_support": 0.9415792406224953,
+        "joint_agreement": 0.7610262323436149,
+        "ring_coverage_min": 0.5983678302955412
+      },
+      "mIoU": 0.85,
+      "proxy_score": 0.8556471141055645
+    },
+    {
+      "run_id": "grok/a18_width_1100",
+      "features": {
+        "lining_frac": 0.6984627001751905,
+        "lining_r_residual": 0.001383875443181637,
+        "proud_frac": 0.01084,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10721907146453058,
+        "ring_concentration": 0.3465420580483692,
+        "theta_breaks": 0.005355050543301509
+      },
+      "safeguards": {
+        "surface_support": 0.9428245144293812,
+        "joint_agreement": 0.7537437603993344,
+        "ring_coverage_min": 0.6311814165597834
+      },
+      "mIoU": 0.848,
+      "proxy_score": 0.8541032110560273
+    },
+    {
+      "run_id": "grok/a19_width_1300",
+      "features": {
+        "lining_frac": 0.6960884478986986,
+        "lining_r_residual": 0.0013862775514743575,
+        "proud_frac": 0.00948,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10709826045233603,
+        "ring_concentration": 0.3430948039649966,
+        "theta_breaks": 0.005006750172107037
+      },
+      "safeguards": {
+        "surface_support": 0.9442030475611465,
+        "joint_agreement": 0.7556547619047619,
+        "ring_coverage_min": 0.5758548327366991
+      },
+      "mIoU": 0.847,
+      "proxy_score": 0.862200390547763
+    },
+    {
+      "run_id": "grok/a20_b1_height_1519",
+      "features": {
+        "lining_frac": 0.6960516257249041,
+        "lining_r_residual": 0.0013869799844883346,
+        "proud_frac": 0.00944,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10661216570537442,
+        "ring_concentration": 0.3446667663378886,
+        "theta_breaks": 0.005425756472796336
+      },
+      "safeguards": {
+        "surface_support": 0.9434468082886961,
+        "joint_agreement": 0.76036803076078,
+        "ring_coverage_min": 0.5814742102445118
+      },
+      "mIoU": 0.849,
+      "proxy_score": 0.8582181204287725
+    },
+    {
+      "run_id": "grok/a21_a2_over_a1",
+      "features": {
+        "lining_frac": 0.7138704461084149,
+        "lining_r_residual": 0.001431843522129661,
+        "proud_frac": 0.0294,
+        "intensity_contrast": 67.0,
+        "low_intensity_frac": 0.11202019651646415,
+        "ring_concentration": 0.34355165824349837,
+        "theta_breaks": 0.00644980838736628
+      },
+      "safeguards": {
+        "surface_support": 0.9213585426542437,
+        "joint_agreement": 0.7665014642937599,
+        "ring_coverage_min": 0.6168777674801771
+      },
+      "mIoU": 0.838,
+      "proxy_score": 0.8515517599273597
+    },
+    {
+      "run_id": "grok/a22_a2_bias_2",
+      "features": {
+        "lining_frac": 0.7138704461084149,
+        "lining_r_residual": 0.001431843522129661,
+        "proud_frac": 0.0294,
+        "intensity_contrast": 67.0,
+        "low_intensity_frac": 0.11202019651646415,
+        "ring_concentration": 0.3435520720421346,
+        "theta_breaks": 0.005323743620479849
+      },
+      "safeguards": {
+        "surface_support": 0.9213585426542437,
+        "joint_agreement": 0.7802947598253275,
+        "ring_coverage_min": 0.6168777674801771
+      },
+      "mIoU": 0.838,
+      "proxy_score": 0.8539769322132192
+    },
+    {
+      "run_id": "grok/a23_a2_over_a1_on_a17",
+      "features": {
+        "lining_frac": 0.6962336621052119,
+        "lining_r_residual": 0.0013903987039751708,
+        "proud_frac": 0.01076,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10695971896536827,
+        "ring_concentration": 0.34295249508369247,
+        "theta_breaks": 0.006151357052831054
+      },
+      "safeguards": {
+        "surface_support": 0.9415792406224953,
+        "joint_agreement": 0.7434003390651489,
+        "ring_coverage_min": 0.5983678302955412
+      },
+      "mIoU": 0.85,
+      "proxy_score": 0.8535287356049133
+    },
+    {
+      "run_id": "grok/a24_reverse_circ",
+      "features": {
+        "lining_frac": 0.696552614737375,
+        "lining_r_residual": 0.0013931126894366486,
+        "proud_frac": 0.01008,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10667992968416695,
+        "ring_concentration": 0.3434836428325369,
+        "theta_breaks": 0.005351865819163819
+      },
+      "safeguards": {
+        "surface_support": 0.9431219068367331,
+        "joint_agreement": 0.7657206455203116,
+        "ring_coverage_min": 0.6073626029825843
+      },
+      "mIoU": 0.85,
+      "proxy_score": 0.8681843304884536
+    },
+    {
+      "run_id": "grok/a25_a1_scale_090",
+      "features": {
+        "lining_frac": 0.6839013456170722,
+        "lining_r_residual": 0.0013818729452608203,
+        "proud_frac": 0.01048,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10625325607478336,
+        "ring_concentration": 0.3467800906549126,
+        "theta_breaks": 0.005249152757018523
+      },
+      "safeguards": {
+        "surface_support": 0.9450947114899723,
+        "joint_agreement": 0.7535394394683618,
+        "ring_coverage_min": 0.3746233841967149
+      },
+      "mIoU": 0.832,
+      "proxy_score": 0.8509116604556037
+    },
+    {
+      "run_id": "grok/a26_a2_scale_110",
+      "features": {
+        "lining_frac": 0.6951673749316716,
+        "lining_r_residual": 0.0013912452624611493,
+        "proud_frac": 0.01048,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10623524707328791,
+        "ring_concentration": 0.3442934693898384,
+        "theta_breaks": 0.006366699193979164
+      },
+      "safeguards": {
+        "surface_support": 0.9403392389802538,
+        "joint_agreement": 0.7413873916100304,
+        "ring_coverage_min": 0.5683555817784006
+      },
+      "mIoU": 0.841,
+      "proxy_score": 0.8627441169146106
+    },
+    {
+      "run_id": "grok/a27_swap_a1_a2_walk",
+      "features": {
+        "lining_frac": 0.6966900496113964,
+        "lining_r_residual": 0.0013994093779383654,
+        "proud_frac": 0.01104,
+        "intensity_contrast": 61.0,
+        "low_intensity_frac": 0.10697972528339642,
+        "ring_concentration": 0.342372686726016,
+        "theta_breaks": 0.005392496955368229
+      },
+      "safeguards": {
+        "surface_support": 0.9411931978906434,
+        "joint_agreement": 0.7541413583655439,
+        "ring_coverage_min": 0.6081067344345616
+      },
+      "mIoU": 0.632,
+      "proxy_score": 0.874091025540726
+    },
+    {
+      "run_id": "grok/a28_multimask",
+      "features": {
+        "lining_frac": 0.6975701514273001,
+        "lining_r_residual": 0.0013838343205940795,
+        "proud_frac": 0.01048,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10674364054734228,
+        "ring_concentration": 0.34694117698304144,
+        "theta_breaks": 0.00757298082963767
+      },
+      "safeguards": {
+        "surface_support": 0.9432234609250991,
+        "joint_agreement": 0.712448458668761,
+        "ring_coverage_min": 0.6206135742803109
+      },
+      "mIoU": 0.85,
+      "proxy_score": 0.8482696789961879
+    },
+    {
+      "run_id": "grok/a29_a1_over_b1_on_a17",
+      "features": {
+        "lining_frac": 0.6962336621052119,
+        "lining_r_residual": 0.0013903987039751708,
+        "proud_frac": 0.01076,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10695971896536827,
+        "ring_concentration": 0.34295249508369247,
+        "theta_breaks": 0.006405366831835097
+      },
+      "safeguards": {
+        "surface_support": 0.9415792406224953,
+        "joint_agreement": 0.7636934527270612,
+        "ring_coverage_min": 0.5983678302955412
+      },
+      "mIoU": 0.849,
+      "proxy_score": 0.8529814878255784
+    },
+    {
+      "run_id": "grok/a30_padding_250",
+      "features": {
+        "lining_frac": 0.6967305021403537,
+        "lining_r_residual": 0.0013875364350184327,
+        "proud_frac": 0.00904,
+        "intensity_contrast": 61.0,
+        "low_intensity_frac": 0.10452306267706594,
+        "ring_concentration": 0.3442826266781384,
+        "theta_breaks": 0.004854751955076052
+      },
+      "safeguards": {
+        "surface_support": 0.9417325554217352,
+        "joint_agreement": 0.7364305427782889,
+        "ring_coverage_min": 0.6076970825574177
+      },
+      "mIoU": 0.848,
+      "proxy_score": 0.870822064526762
+    },
+    {
+      "run_id": "grok/a31_no_template_mask",
+      "features": {
+        "lining_frac": 0.6391655161898282,
+        "lining_r_residual": 0.001350249611204113,
+        "proud_frac": 0.00592,
+        "intensity_contrast": 51.0,
+        "low_intensity_frac": 0.0795355517149047,
+        "ring_concentration": 0.35691700149971517,
+        "theta_breaks": 0.019681442353723943
+      },
+      "safeguards": {
+        "surface_support": 0.950527007619094,
+        "joint_agreement": 0.6923647757255936,
+        "ring_coverage_min": 0.16872636724153833
+      },
+      "mIoU": 0.782,
+      "proxy_score": 0.8049361592572524
+    },
+    {
+      "run_id": "grok/a32_extra_ring_1",
+      "features": {
+        "lining_frac": 0.6967688801806464,
+        "lining_r_residual": 0.0013956953482536782,
+        "proud_frac": 0.01032,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10733903982136211,
+        "ring_concentration": 0.34263531200972697,
+        "theta_breaks": 0.005223669519910681
+      },
+      "safeguards": {
+        "surface_support": 0.938757722366952,
+        "joint_agreement": 0.7547734397264177,
+        "ring_coverage_min": 0.5988524674522719
+      },
+      "mIoU": 0.849,
+      "proxy_score": 0.8579516841912481
+    },
+    {
+      "run_id": "grok/a33_a1_wrap_negatives",
+      "features": {
+        "lining_frac": 0.6717479537762435,
+        "lining_r_residual": 0.0013891577404039346,
+        "proud_frac": 0.00892,
+        "intensity_contrast": 67.0,
+        "low_intensity_frac": 0.09537272583390916,
+        "ring_concentration": 0.3625541276766869,
+        "theta_breaks": 0.0052746370405827425
+      },
+      "safeguards": {
+        "surface_support": 0.9379048913148377,
+        "joint_agreement": 0.7543911007025761,
+        "ring_coverage_min": 0.27883056975439474
+      },
+      "mIoU": 0.786,
+      "proxy_score": 0.7981877791877341
+    },
+    {
+      "run_id": "grok/a34_ring2_label_shift",
+      "features": {
+        "lining_frac": 0.6962336621052119,
+        "lining_r_residual": 0.0013903987039751708,
+        "proud_frac": 0.01076,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10695971896536827,
+        "ring_concentration": 0.34295249508369247,
+        "theta_breaks": 0.005168093392170242
+      },
+      "safeguards": {
+        "surface_support": 0.9415792406224953,
+        "joint_agreement": 0.7610262323436149,
+        "ring_coverage_min": 0.5983678302955412
+      },
+      "mIoU": 0.89,
+      "proxy_score": 0.8556471141055645
+    },
+    {
+      "run_id": "grok/a35_min_forward_4",
+      "features": {
+        "lining_frac": 0.6778910333339211,
+        "lining_r_residual": 0.0013894917836489995,
+        "proud_frac": 0.00936,
+        "intensity_contrast": 65.0,
+        "low_intensity_frac": 0.09042536913778594,
+        "ring_concentration": 0.35165300688162987,
+        "theta_breaks": 0.005421926401958534
+      },
+      "safeguards": {
+        "surface_support": 0.9395608599189045,
+        "joint_agreement": 0.7540567235783829,
+        "ring_coverage_min": 0.32145163373369495
+      },
+      "mIoU": 0.805,
+      "proxy_score": 0.8309275322549923
+    },
+    {
+      "run_id": "grok/a36_ring2_shift",
+      "features": {
+        "lining_frac": 0.6968036278657764,
+        "lining_r_residual": 0.0013902940467760416,
+        "proud_frac": 0.01116,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10728530843642334,
+        "ring_concentration": 0.34303137622124,
+        "theta_breaks": 0.005373755086274075
+      },
+      "safeguards": {
+        "surface_support": 0.9396829484499098,
+        "joint_agreement": 0.7623268698060942,
+        "ring_coverage_min": 0.6069356710068325
+      },
+      "mIoU": 0.888,
+      "proxy_score": 0.8613443763340382
+    },
+    {
+      "run_id": "grok/a37_ring2_shift_after_proud",
+      "features": {
+        "lining_frac": 0.6975877845809481,
+        "lining_r_residual": 0.0014009332639357552,
+        "proud_frac": 0.00984,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10773716636717992,
+        "ring_concentration": 0.3429362412563602,
+        "theta_breaks": 0.005144679234453887
+      },
+      "safeguards": {
+        "surface_support": 0.9405484733610442,
+        "joint_agreement": 0.7595375722543353,
+        "ring_coverage_min": 0.6158175668533982
+      },
+      "mIoU": 0.888,
+      "proxy_score": 0.8657969583066139
+    },
+    {
+      "run_id": "grok/a38_a34_proud_r10_5mm",
+      "features": {
+        "lining_frac": 0.6938749684937034,
+        "lining_r_residual": 0.0013852642493172862,
+        "proud_frac": 0.00824,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10603922506577373,
+        "ring_concentration": 0.34294295633443034,
+        "theta_breaks": 0.005104939009806266
+      },
+      "safeguards": {
+        "surface_support": 0.9432940684046879,
+        "joint_agreement": 0.7550512445095169,
+        "ring_coverage_min": 0.5945834620533416
+      },
+      "mIoU": 0.889,
+      "proxy_score": 0.8618551388612831
+    },
+    {
+      "run_id": "grok/a39_a34_proud_r15_5mm",
+      "features": {
+        "lining_frac": 0.6921303235268796,
+        "lining_r_residual": 0.0013813096145010029,
+        "proud_frac": 0.00768,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10568608585926705,
+        "ring_concentration": 0.3428211138615635,
+        "theta_breaks": 0.005062357817881003
+      },
+      "safeguards": {
+        "surface_support": 0.9438494900176538,
+        "joint_agreement": 0.7519242155121374,
+        "ring_coverage_min": 0.5929873339511894
+      },
+      "mIoU": 0.887,
+      "proxy_score": 0.8608034085780204
+    },
+    {
+      "run_id": "grok/a40_a34_proud_r20_5mm",
+      "features": {
+        "lining_frac": 0.6899738925601576,
+        "lining_r_residual": 0.0013777317896672692,
+        "proud_frac": 0.00784,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10545641229166008,
+        "ring_concentration": 0.3426251272159939,
+        "theta_breaks": 0.005034583635874377
+      },
+      "safeguards": {
+        "surface_support": 0.9441016898702493,
+        "joint_agreement": 0.7496267542550015,
+        "ring_coverage_min": 0.5917258778704562
+      },
+      "mIoU": 0.884,
+      "proxy_score": 0.8590566702187128
+    },
+    {
+      "run_id": "grok/a40_wrap_theta_on_a13",
+      "features": {
+        "lining_frac": 0.7089751714824192,
+        "lining_r_residual": 0.001395638180997194,
+        "proud_frac": 0.01232,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10796277493789483,
+        "ring_concentration": 0.2957349842117403,
+        "theta_breaks": 0.17156241679077947
+      },
+      "safeguards": {
+        "surface_support": 0.9394427067026765,
+        "joint_agreement": 0.7259009431548786,
+        "ring_coverage_min": 1.0331675535883025
+      },
+      "mIoU": 0.382,
+      "proxy_score": 0.6032492835302988
+    },
+    {
+      "run_id": "grok/a41_a34_proud_r10_6mm",
+      "features": {
+        "lining_frac": 0.6956237624378561,
+        "lining_r_residual": 0.0013891457704127141,
+        "proud_frac": 0.00948,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10674484004974308,
+        "ring_concentration": 0.34295148918235957,
+        "theta_breaks": 0.005171133504113944
+      },
+      "safeguards": {
+        "surface_support": 0.9421289324024895,
+        "joint_agreement": 0.760957324106113,
+        "ring_coverage_min": 0.596231078158789
+      },
+      "mIoU": 0.89,
+      "proxy_score": 0.8624623147438053
+    },
+    {
+      "run_id": "grok/a42_a34_proud_r07_4mm",
+      "features": {
+        "lining_frac": 0.686366356772635,
+        "lining_r_residual": 0.0013680798663227023,
+        "proud_frac": 0.0052,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10465664532333113,
+        "ring_concentration": 0.34323757687861395,
+        "theta_breaks": 0.00507615747422252
+      },
+      "safeguards": {
+        "surface_support": 0.9450871288654886,
+        "joint_agreement": 0.7490324501339685,
+        "ring_coverage_min": 0.5929873339511894
+      },
+      "mIoU": 0.882,
+      "proxy_score": 0.8557888185303821
+    },
+    {
+      "run_id": "grok/a43_ring2_shift_proud_r10_6mm",
+      "features": {
+        "lining_frac": 0.6994231884268426,
+        "lining_r_residual": 0.0013986075625413985,
+        "proud_frac": 0.0118,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10798016932889817,
+        "ring_concentration": 0.34252774378115675,
+        "theta_breaks": 0.005261682700364373
+      },
+      "safeguards": {
+        "surface_support": 0.9390286945599124,
+        "joint_agreement": 0.7656426155580609,
+        "ring_coverage_min": 0.6136583579630163
+      },
+      "mIoU": 0.891,
+      "proxy_score": 0.8653750471693964
+    },
+    {
+      "run_id": "grok/a44_a13_ring2_b2theta",
+      "features": {
+        "lining_frac": 0.6964068819086955,
+        "lining_r_residual": 0.0013936290140226237,
+        "proud_frac": 0.01016,
+        "intensity_contrast": 57.0,
+        "low_intensity_frac": 0.10670523278934646,
+        "ring_concentration": 0.3455351069249814,
+        "theta_breaks": 0.005637465538478495
+      },
+      "safeguards": {
+        "surface_support": 0.9389731323009647,
+        "joint_agreement": 0.7470277410832232,
+        "ring_coverage_min": 0.6349165959852983
+      },
+      "mIoU": 0.898,
+      "proxy_score": 0.8790795547880277
+    },
+    {
+      "run_id": "grok/a45_a44_intensity_m1400",
+      "features": {
+        "lining_frac": 0.6850236439845534,
+        "lining_r_residual": 0.0013678121783660124,
+        "proud_frac": 0.00772,
+        "intensity_contrast": 46.0,
+        "low_intensity_frac": 0.09124179602120751,
+        "ring_concentration": 0.3483831953117927,
+        "theta_breaks": 0.00543133868795392
+      },
+      "safeguards": {
+        "surface_support": 0.949636333490555,
+        "joint_agreement": 0.7262336214106496,
+        "ring_coverage_min": 0.5968848316055495
+      },
+      "mIoU": 0.917,
+      "proxy_score": 0.8993971152390724
+    },
+    {
+      "run_id": "opus/baseline_1_1_default",
+      "features": {
+        "lining_frac": 0.7277866346918814,
+        "lining_r_residual": 0.0014720178889719993,
+        "proud_frac": 0.0368,
+        "intensity_contrast": 95.0,
+        "low_intensity_frac": 0.12779803150840727,
+        "ring_concentration": 0.34221354347500854,
+        "theta_breaks": 0.010093293845684624
+      },
+      "safeguards": {
+        "surface_support": 0.9037894745843393,
+        "joint_agreement": 0.8386755153911325,
+        "ring_coverage_min": 0.5934944528360853
+      },
+      "mIoU": 0.784,
+      "proxy_score": 0.767028762101991
+    },
+    {
+      "run_id": "opus/full_a45_pack_mask_narrow_2p74_2p77_proud_r010_6mm",
+      "features": {
+        "lining_frac": 0.6904499877086546,
+        "lining_r_residual": 0.0013967990277592435,
+        "proud_frac": 0.01096,
+        "intensity_contrast": 51.0,
+        "low_intensity_frac": 0.09176183565734956,
+        "ring_concentration": 0.3519709672403164,
+        "theta_breaks": 0.007009605533171689
+      },
+      "safeguards": {
+        "surface_support": 0.9348036078586902,
+        "joint_agreement": 0.7334976425203601,
+        "ring_coverage_min": 0.8130929791271347
+      },
+      "mIoU": 0.888,
+      "proxy_score": 0.8791693994154777
+    },
+    {
+      "run_id": "opus/full_a45_pack_mask_wide_2p71_2p79_proud_r010_6mm",
+      "features": {
+        "lining_frac": 0.688823588595706,
+        "lining_r_residual": 0.0013761463287143005,
+        "proud_frac": 0.01148,
+        "intensity_contrast": 46.0,
+        "low_intensity_frac": 0.09155762020208104,
+        "ring_concentration": 0.34937609104297457,
+        "theta_breaks": 0.006580433374994353
+      },
+      "safeguards": {
+        "surface_support": 0.9477269647186375,
+        "joint_agreement": 0.7621281464530892,
+        "ring_coverage_min": 0.6514045814431828
+      },
+      "mIoU": 0.92,
+      "proxy_score": 0.895683515418695
+    },
+    {
+      "run_id": "opus/full_mirror_k_geometry_proud5mm",
+      "features": {
+        "lining_frac": 0.7032838118314312,
+        "lining_r_residual": 0.001422615058295662,
+        "proud_frac": 0.01276,
+        "intensity_contrast": 97.0,
+        "low_intensity_frac": 0.12051513868834905,
+        "ring_concentration": 0.3387118237166534,
+        "theta_breaks": 0.006545423439341269
+      },
+      "safeguards": {
+        "surface_support": 0.9277215938504286,
+        "joint_agreement": 0.7666741775574584,
+        "ring_coverage_min": 0.5276836939241031
+      },
+      "mIoU": 0.813,
+      "proxy_score": 0.7714251454007471
+    },
+    {
+      "run_id": "opus/full_mirror_k_proud5_dark_null0_defect_diagnostic",
+      "features": {
+        "lining_frac": 2.0744886644753153e-06,
+        "lining_r_residual": 0.0032075913695270852,
+        "proud_frac": 0.0,
+        "intensity_contrast": -352.0,
+        "low_intensity_frac": 0.0,
+        "ring_concentration": 0.8333333333333334,
+        "theta_breaks": 0.5
+      },
+      "safeguards": {
+        "surface_support": 0.75,
+        "joint_agreement": 1.0,
+        "ring_coverage_min": 0.0
+      },
+      "mIoU": 0.044,
+      "proxy_score": 0.0377907172268388
+    },
+    {
+      "run_id": "opus/full_mirror_k_proud5_denoise_2p55_3p05_angle0_probe",
+      "features": {
+        "lining_frac": 0.19981837851742518,
+        "lining_r_residual": 0.001402177321593534,
+        "proud_frac": 0.00428,
+        "intensity_contrast": 87.0,
+        "low_intensity_frac": 0.10072231868710857,
+        "ring_concentration": 0.43633882186641415,
+        "theta_breaks": 4.931388808861965e-05
+      },
+      "safeguards": {
+        "surface_support": 0.9427517668647009,
+        "joint_agreement": 0.7894736842105263,
+        "ring_coverage_min": 0.009047446268115168
+      },
+      "mIoU": 0.29,
+      "proxy_score": 0.2988463737869577
+    },
+    {
+      "run_id": "opus/full_mirror_k_proud5_denoise_band_2p45_3p15",
+      "features": {
+        "lining_frac": 0.7005843834567826,
+        "lining_r_residual": 0.001392461278971524,
+        "proud_frac": 0.00956,
+        "intensity_contrast": 67.0,
+        "low_intensity_frac": 0.11055130187725273,
+        "ring_concentration": 0.3433887938048166,
+        "theta_breaks": 0.006674281585689677
+      },
+      "safeguards": {
+        "surface_support": 0.941258771283711,
+        "joint_agreement": 0.774622892635315,
+        "ring_coverage_min": 0.6459339332748024
+      },
+      "mIoU": 0.839,
+      "proxy_score": 0.8522375959738754
+    },
+    {
+      "run_id": "opus/full_mirror_k_proud5_denoise_band_2p55_3p05",
+      "features": {
+        "lining_frac": 0.6971894827573688,
+        "lining_r_residual": 0.0013930952126810503,
+        "proud_frac": 0.01056,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10759191883425785,
+        "ring_concentration": 0.3458883669865512,
+        "theta_breaks": 0.006909115524607029
+      },
+      "safeguards": {
+        "surface_support": 0.9389620407777665,
+        "joint_agreement": 0.7609819121447028,
+        "ring_coverage_min": 0.6415025013425285
+      },
+      "mIoU": 0.844,
+      "proxy_score": 0.8470537516882136
+    },
+    {
+      "run_id": "opus/full_mirror_k_proud5_denoise_outer_only_2p55_3p15",
+      "features": {
+        "lining_frac": 0.6970240422863769,
+        "lining_r_residual": 0.0013948522865763202,
+        "proud_frac": 0.00932,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10755793189245175,
+        "ring_concentration": 0.3465447531736392,
+        "theta_breaks": 0.006669682557634272
+      },
+      "safeguards": {
+        "surface_support": 0.9418761421198936,
+        "joint_agreement": 0.7684069611780455,
+        "ring_coverage_min": 0.6265696386069542
+      },
+      "mIoU": 0.845,
+      "proxy_score": 0.8602027633694307
+    },
+    {
+      "run_id": "opus/full_mirror_k_proud5_r005_denoise_2p55_3p05_replicate_outer_edge",
+      "features": {
+        "lining_frac": 0.7005745296356264,
+        "lining_r_residual": 0.0013979011565039556,
+        "proud_frac": 0.01132,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.1077449701592641,
+        "ring_concentration": 0.3463447782238432,
+        "theta_breaks": 0.007124466442312106
+      },
+      "safeguards": {
+        "surface_support": 0.9349973868073004,
+        "joint_agreement": 0.7633000831255196,
+        "ring_coverage_min": 0.6884915339679151
+      },
+      "mIoU": 0.846,
+      "proxy_score": 0.8480952013457485
+    },
+    {
+      "run_id": "opus/full_mirror_k_proud5_r005_denoise_outer_2p55_3p25",
+      "features": {
+        "lining_frac": 0.6999127677516588,
+        "lining_r_residual": 0.0013977587866458308,
+        "proud_frac": 0.01284,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10793798284184054,
+        "ring_concentration": 0.34856750957136634,
+        "theta_breaks": 0.006713289200496161
+      },
+      "safeguards": {
+        "surface_support": 0.939134326544464,
+        "joint_agreement": 0.7634657836644592,
+        "ring_coverage_min": 0.6360354899151328
+      },
+      "mIoU": 0.845,
+      "proxy_score": 0.8552462400987417
+    },
+    {
+      "run_id": "opus/full_mirror_off_proud5_denoise_band_2p45_3p15",
+      "features": {
+        "lining_frac": 0.7045767368915654,
+        "lining_r_residual": 0.001397261070556155,
+        "proud_frac": 0.00976,
+        "intensity_contrast": 70.0,
+        "low_intensity_frac": 0.10982624921331856,
+        "ring_concentration": 0.3450081726648334,
+        "theta_breaks": 0.010433144039070925
+      },
+      "safeguards": {
+        "surface_support": 0.9376006124153973,
+        "joint_agreement": 0.831875264568929,
+        "ring_coverage_min": 0.8587690025954765
+      },
+      "mIoU": 0.829,
+      "proxy_score": 0.8346591600594347
+    },
+    {
+      "run_id": "opus/full_mirror_off_proud5_denoise_band_2p55_3p05",
+      "features": {
+        "lining_frac": 0.7018270021668034,
+        "lining_r_residual": 0.0013900437174649838,
+        "proud_frac": 0.0088,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10438033390652007,
+        "ring_concentration": 0.34700785336269313,
+        "theta_breaks": 0.010413426018638053
+      },
+      "safeguards": {
+        "surface_support": 0.9420285785437017,
+        "joint_agreement": 0.8291229066136815,
+        "ring_coverage_min": 0.8670734446357715
+      },
+      "mIoU": 0.835,
+      "proxy_score": 0.8539657641228846
+    },
+    {
+      "run_id": "opus/full_mirror_off_proud5_denoise_outer_only_2p55_3p15",
+      "features": {
+        "lining_frac": 0.7022284157233794,
+        "lining_r_residual": 0.001387962612295901,
+        "proud_frac": 0.01068,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10693878334774713,
+        "ring_concentration": 0.3458310702688179,
+        "theta_breaks": 0.010392702656593996
+      },
+      "safeguards": {
+        "surface_support": 0.9437898948839277,
+        "joint_agreement": 0.83136725412166,
+        "ring_coverage_min": 0.8500743642761273
+      },
+      "mIoU": 0.835,
+      "proxy_score": 0.8544520866324145
+    },
+    {
+      "run_id": "opus/full_mirror_off_proud5_r005_denoise_outer_2p55_3p25",
+      "features": {
+        "lining_frac": 0.7052945099694738,
+        "lining_r_residual": 0.001391837290125597,
+        "proud_frac": 0.01288,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10821220657691263,
+        "ring_concentration": 0.34672246592689865,
+        "theta_breaks": 0.010306344622810288
+      },
+      "safeguards": {
+        "surface_support": 0.9380994294597037,
+        "joint_agreement": 0.834332191780822,
+        "ring_coverage_min": 0.8620896192864898
+      },
+      "mIoU": 0.834,
+      "proxy_score": 0.847168883306325
+    },
+    {
+      "run_id": "opus/full_repeat_best_pack_mirror_k_proud5_r005_denoise_2p55_3p15_noise_floor",
+      "features": {
+        "lining_frac": 0.7003593014366871,
+        "lining_r_residual": 0.0013940270042183123,
+        "proud_frac": 0.0118,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.10858967893763657,
+        "ring_concentration": 0.3455117473086654,
+        "theta_breaks": 0.006569793316612647
+      },
+      "safeguards": {
+        "surface_support": 0.9374462668363913,
+        "joint_agreement": 0.7689359783588818,
+        "ring_coverage_min": 0.6473341929696698
+      },
+      "mIoU": 0.845,
+      "proxy_score": 0.8496154455120193
+    },
+    {
+      "run_id": "opus/full_transfer_grok_a45_pack_mask272_278_ring2_shift_theta_dark_m1400",
+      "features": {
+        "lining_frac": 0.687182668062106,
+        "lining_r_residual": 0.001376763788240254,
+        "proud_frac": 0.00916,
+        "intensity_contrast": 54.0,
+        "low_intensity_frac": 0.09121097405616234,
+        "ring_concentration": 0.3493099299671482,
+        "theta_breaks": 0.006701805864985782
+      },
+      "safeguards": {
+        "surface_support": 0.9438421875660369,
+        "joint_agreement": 0.7381756756756757,
+        "ring_coverage_min": 0.6878220210262977
+      },
+      "mIoU": 0.917,
+      "proxy_score": 0.8713280309842146
+    },
+    {
+      "run_id": "opus/replay_angle_6p5_from_proud_r010_6mm_pack",
+      "features": {
+        "lining_frac": 0.6893370245401637,
+        "lining_r_residual": 0.0013815967492751824,
+        "proud_frac": 0.01,
+        "intensity_contrast": 54.0,
+        "low_intensity_frac": 0.09161732509761732,
+        "ring_concentration": 0.34903454264392464,
+        "theta_breaks": 0.006635720035811823
+      },
+      "safeguards": {
+        "surface_support": 0.9422609598471227,
+        "joint_agreement": 0.7482993197278912,
+        "ring_coverage_min": 0.6978079802748294
+      },
+      "mIoU": 0.919,
+      "proxy_score": 0.8736335456087151
+    },
+    {
+      "run_id": "opus/replay_angle_bracket_52p5_from_proud_radius_0p05_best",
+      "features": {
+        "lining_frac": 0.6857486777727875,
+        "lining_r_residual": 0.0014033553354400041,
+        "proud_frac": 0.01252,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.1093839218121219,
+        "ring_concentration": 0.34415737805601815,
+        "theta_breaks": 0.0060956656489577245
+      },
+      "safeguards": {
+        "surface_support": 0.9395114845819742,
+        "joint_agreement": 0.7841191066997518,
+        "ring_coverage_min": 0.23853176399577486
+      },
+      "mIoU": 0.839,
+      "proxy_score": 0.8453844091035883
+    },
+    {
+      "run_id": "opus/replay_angle_diag_45_from_proud_radius_0p05_best",
+      "features": {
+        "lining_frac": 0.6907196712350364,
+        "lining_r_residual": 0.0014022599612955045,
+        "proud_frac": 0.01332,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.1090156746025787,
+        "ring_concentration": 0.3390455231117184,
+        "theta_breaks": 0.005365525485119789
+      },
+      "safeguards": {
+        "surface_support": 0.9392395159764415,
+        "joint_agreement": 0.7884130982367759,
+        "ring_coverage_min": 0.3461756850539421
+      },
+      "mIoU": 0.842,
+      "proxy_score": 0.8662185846155188
+    },
+    {
+      "run_id": "opus/replay_angle_diag_60_from_proud_radius_0p05_best",
+      "features": {
+        "lining_frac": 0.679431341167294,
+        "lining_r_residual": 0.0013997090511508326,
+        "proud_frac": 0.0116,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.1098284824475028,
+        "ring_concentration": 0.35949985464157724,
+        "theta_breaks": 0.005350859114398468
+      },
+      "safeguards": {
+        "surface_support": 0.940869571854939,
+        "joint_agreement": 0.7948644793152639,
+        "ring_coverage_min": 0.24589766511613811
+      },
+      "mIoU": 0.839,
+      "proxy_score": 0.8110314753277075
+    },
+    {
+      "run_id": "opus/replay_angle_diag_90_from_mirror_k_proud5_denoise_2p55_3p05",
+      "features": {
+        "lining_frac": 0.5561973792984701,
+        "lining_r_residual": 0.001393922053997354,
+        "proud_frac": 0.01368,
+        "intensity_contrast": 64.0,
+        "low_intensity_frac": 0.10429184709432217,
+        "ring_concentration": 0.377336806700199,
+        "theta_breaks": 0.001831317392293548
+      },
+      "safeguards": {
+        "surface_support": 0.9374088537295842,
+        "joint_agreement": 0.7138492871690427,
+        "ring_coverage_min": 0.04339822809889485
+      },
+      "mIoU": 0.655,
+      "proxy_score": 0.7070281821311387
+    },
+    {
+      "run_id": "opus/replay_angle_probe_180_from_mirror_k_proud5_denoise_2p55_3p05",
+      "features": {
+        "lining_frac": 0.19965138217993492,
+        "lining_r_residual": 0.001405490300851131,
+        "proud_frac": 0.00348,
+        "intensity_contrast": 91.0,
+        "low_intensity_frac": 0.09913368747808242,
+        "ring_concentration": 0.4374001959699267,
+        "theta_breaks": 4.935513618121128e-05
+      },
+      "safeguards": {
+        "surface_support": 0.9404257529905317,
+        "joint_agreement": 0.8421052631578947,
+        "ring_coverage_min": 0.009147452273927712
+      },
+      "mIoU": 0.29,
+      "proxy_score": 0.2853539021805014
+    },
+    {
+      "run_id": "opus/replay_dark_cut_floor10_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 2.0744886644753153e-06,
+        "lining_r_residual": 0.005257901973618528,
+        "proud_frac": 0.0,
+        "intensity_contrast": -212.0,
+        "low_intensity_frac": 0.0,
+        "ring_concentration": 0.8333333333333334,
+        "theta_breaks": 0.5
+      },
+      "safeguards": {
+        "surface_support": 0.25,
+        "joint_agreement": 1.0,
+        "ring_coverage_min": 0.0
+      },
+      "mIoU": 0.044,
+      "proxy_score": 0.010607399746518587
+    },
+    {
+      "run_id": "opus/replay_dark_cut_floor_m1213_from_denoise_band_2p55_3p05",
+      "features": {
+        "lining_frac": 0.6221775285164398,
+        "lining_r_residual": 0.0013559509777374412,
+        "proud_frac": 0.00696,
+        "intensity_contrast": 42.0,
+        "low_intensity_frac": 0.0,
+        "ring_concentration": 0.4060553407832325,
+        "theta_breaks": 0.007028576096506218
+      },
+      "safeguards": {
+        "surface_support": 0.9511258891998993,
+        "joint_agreement": 0.7320920303605313,
+        "ring_coverage_min": 0.5539131172098019
+      },
+      "mIoU": 0.764,
+      "proxy_score": 0.7545882524839551
+    },
+    {
+      "run_id": "opus/replay_dark_cut_floor_m1214_from_mirror_off_denoise_band_2p55_3p05",
+      "features": {
+        "lining_frac": 0.6285700653360204,
+        "lining_r_residual": 0.0013569960838077932,
+        "proud_frac": 0.00656,
+        "intensity_contrast": 41.0,
+        "low_intensity_frac": 0.0,
+        "ring_concentration": 0.4052425263247665,
+        "theta_breaks": 0.011077557755775578
+      },
+      "safeguards": {
+        "surface_support": 0.9528127062706271,
+        "joint_agreement": 0.8182630716520185,
+        "ring_coverage_min": 0.7522647301040652
+      },
+      "mIoU": 0.757,
+      "proxy_score": 0.7553445348703506
+    },
+    {
+      "run_id": "opus/replay_dark_cut_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 1.5558664983564863e-06,
+        "lining_r_residual": 0.005460853437277091,
+        "proud_frac": 0.0,
+        "intensity_contrast": 0.0,
+        "low_intensity_frac": 0.0,
+        "ring_concentration": 1.0,
+        "theta_breaks": 0.0
+      },
+      "safeguards": {
+        "surface_support": 0.0,
+        "joint_agreement": 0.0,
+        "ring_coverage_min": 0.0
+      },
+      "mIoU": 0.044,
+      "proxy_score": 0.11008858331051521
+    },
+    {
+      "run_id": "opus/replay_dark_cut_null_floor0_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 2.0744886644753153e-06,
+        "lining_r_residual": 0.005257901973618528,
+        "proud_frac": 0.0,
+        "intensity_contrast": -212.0,
+        "low_intensity_frac": 0.0,
+        "ring_concentration": 0.8333333333333334,
+        "theta_breaks": 0.5
+      },
+      "safeguards": {
+        "surface_support": 0.25,
+        "joint_agreement": 1.0,
+        "ring_coverage_min": 0.0
+      },
+      "mIoU": 0.044,
+      "proxy_score": 0.010607399746518587
+    },
+    {
+      "run_id": "opus/replay_dark_floor_m1350_from_transfer_a45_pack",
+      "features": {
+        "lining_frac": 0.6827116263679956,
+        "lining_r_residual": 0.0013728912564556772,
+        "proud_frac": 0.00828,
+        "intensity_contrast": 53.0,
+        "low_intensity_frac": 0.08525936364085247,
+        "ring_concentration": 0.35216560922481854,
+        "theta_breaks": 0.006672769191618018
+      },
+      "safeguards": {
+        "surface_support": 0.9447962047865572,
+        "joint_agreement": 0.7338342440801457,
+        "ring_coverage_min": 0.6814486106561038
+      },
+      "mIoU": 0.916,
+      "proxy_score": 0.8662511288110921
+    },
+    {
+      "run_id": "opus/replay_proud_ablation_1000mm_from_mirror_k_proud5_denoise_2p55_3p05",
+      "features": {
+        "lining_frac": 0.7223659958116074,
+        "lining_r_residual": 0.0014528876707227134,
+        "proud_frac": 0.03732,
+        "intensity_contrast": 66.0,
+        "low_intensity_frac": 0.11377558053380966,
+        "ring_concentration": 0.3471994185899431,
+        "theta_breaks": 0.007169441780054794
+      },
+      "safeguards": {
+        "surface_support": 0.9097279259306059,
+        "joint_agreement": 0.7849989985980372,
+        "ring_coverage_min": 0.667081201774964
+      },
+      "mIoU": 0.825,
+      "proxy_score": 0.8482481291869322
+    },
+    {
+      "run_id": "opus/replay_proud_cut_3mm_r010",
+      "features": {
+        "lining_frac": 0.6745552555614448,
+        "lining_r_residual": 0.0013480823306928347,
+        "proud_frac": 0.00936,
+        "intensity_contrast": 105.0,
+        "low_intensity_frac": 0.11684918826326164,
+        "ring_concentration": 0.34326115034440413,
+        "theta_breaks": 0.00981341895087755
+      },
+      "safeguards": {
+        "surface_support": 0.9311476871884293,
+        "joint_agreement": 0.8164368536508931,
+        "ring_coverage_min": 0.5622949111932913
+      },
+      "mIoU": 0.768,
+      "proxy_score": 0.6994248819836957
+    },
+    {
+      "run_id": "opus/replay_proud_cut_5mm_r010",
+      "features": {
+        "lining_frac": 0.7058323211557391,
+        "lining_r_residual": 0.00141944061673982,
+        "proud_frac": 0.01448,
+        "intensity_contrast": 104.0,
+        "low_intensity_frac": 0.12045693678654143,
+        "ring_concentration": 0.3428811297699572,
+        "theta_breaks": 0.009966377070572883
+      },
+      "safeguards": {
+        "surface_support": 0.9278672070631664,
+        "joint_agreement": 0.8264523739309938,
+        "ring_coverage_min": 0.5718006146153446
+      },
+      "mIoU": 0.799,
+      "proxy_score": 0.732681491414648
+    },
+    {
+      "run_id": "opus/replay_proud_cut_7mm_r010_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 0.7099714446635335,
+        "lining_r_residual": 0.0014388501364170914,
+        "proud_frac": 0.02012,
+        "intensity_contrast": 97.0,
+        "low_intensity_frac": 0.12342389132748509,
+        "ring_concentration": 0.3383793712814165,
+        "theta_breaks": 0.006737976430231191
+      },
+      "safeguards": {
+        "surface_support": 0.9216673715828912,
+        "joint_agreement": 0.7767779705117086,
+        "ring_coverage_min": 0.5318541047441303
+      },
+      "mIoU": 0.813,
+      "proxy_score": 0.7726409023537861
+    },
+    {
+      "run_id": "opus/replay_proud_r010_6mm_from_transfer_a45_pack",
+      "features": {
+        "lining_frac": 0.6892374490842689,
+        "lining_r_residual": 0.0013817995912044356,
+        "proud_frac": 0.0096,
+        "intensity_contrast": 54.0,
+        "low_intensity_frac": 0.09166893658134295,
+        "ring_concentration": 0.34922047094198816,
+        "theta_breaks": 0.006726973659458621
+      },
+      "safeguards": {
+        "surface_support": 0.9421269577073511,
+        "joint_agreement": 0.741275167785235,
+        "ring_coverage_min": 0.6885070137296364
+      },
+      "mIoU": 0.919,
+      "proxy_score": 0.8733687739160259
+    },
+    {
+      "run_id": "opus/replay_proud_r010_7mm_from_proud_r010_6mm_pack",
+      "features": {
+        "lining_frac": 0.6912911928620994,
+        "lining_r_residual": 0.001386836358102661,
+        "proud_frac": 0.01276,
+        "intensity_contrast": 56.0,
+        "low_intensity_frac": 0.09240039671762677,
+        "ring_concentration": 0.3491711396807602,
+        "theta_breaks": 0.00674900107881987
+      },
+      "safeguards": {
+        "surface_support": 0.9398426633496831,
+        "joint_agreement": 0.7442196531791907,
+        "ring_coverage_min": 0.6908002501712481
+      },
+      "mIoU": 0.919,
+      "proxy_score": 0.8666216262844081
+    },
+    {
+      "run_id": "opus/replay_proud_radius_0p05_from_mirror_k_proud5_denoise_outer_only_2p55_3p15",
+      "features": {
+        "lining_frac": 0.6998069688297706,
+        "lining_r_residual": 0.0014013126757863592,
+        "proud_frac": 0.01348,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10825370287203248,
+        "ring_concentration": 0.3465134909706996,
+        "theta_breaks": 0.006735054744552595
+      },
+      "safeguards": {
+        "surface_support": 0.9391606971611685,
+        "joint_agreement": 0.7724471830985915,
+        "ring_coverage_min": 0.6311109895220639
+      },
+      "mIoU": 0.846,
+      "proxy_score": 0.8595531423101805
+    },
+    {
+      "run_id": "opus/replay_proud_radius_0p05_from_mirror_off_proud5_denoise_outer_only_2p55_3p15",
+      "features": {
+        "lining_frac": 0.7051010639015116,
+        "lining_r_residual": 0.0013947226650476985,
+        "proud_frac": 0.01288,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10768509950969647,
+        "ring_concentration": 0.3458063720977793,
+        "theta_breaks": 0.010418030459720234
+      },
+      "safeguards": {
+        "surface_support": 0.940934092202953,
+        "joint_agreement": 0.8334510025416549,
+        "ring_coverage_min": 0.8566039104726666
+      },
+      "mIoU": 0.835,
+      "proxy_score": 0.8556820203163749
+    },
+    {
+      "run_id": "opus/replay_ring_shift_null_control_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 0.7032838118314312,
+        "lining_r_residual": 0.001422615058295662,
+        "proud_frac": 0.01276,
+        "intensity_contrast": 97.0,
+        "low_intensity_frac": 0.12051513868834905,
+        "ring_concentration": 0.3387118237166534,
+        "theta_breaks": 0.006545423439341269
+      },
+      "safeguards": {
+        "surface_support": 0.9277215938504286,
+        "joint_agreement": 0.7666741775574584,
+        "ring_coverage_min": 0.5276836939241031
+      },
+      "mIoU": 0.813,
+      "proxy_score": 0.7714251454007471
+    },
+    {
+      "run_id": "opus/replay_ring_shift_probe_ring0_phase1_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 0.7032838118314312,
+        "lining_r_residual": 0.001422615058295662,
+        "proud_frac": 0.01276,
+        "intensity_contrast": 97.0,
+        "low_intensity_frac": 0.12051513868834905,
+        "ring_concentration": 0.3387118237166534,
+        "theta_breaks": 0.006545423439341269
+      },
+      "safeguards": {
+        "surface_support": 0.9277215938504286,
+        "joint_agreement": 0.7666741775574584,
+        "ring_coverage_min": 0.5276836939241031
+      },
+      "mIoU": 0.789,
+      "proxy_score": 0.7714251454007471
+    },
+    {
+      "run_id": "opus/replay_ring_shift_probe_ring0_phase5_from_mirror_off_denoise_2p55_3p05",
+      "features": {
+        "lining_frac": 0.7018270021668034,
+        "lining_r_residual": 0.0013900437174649838,
+        "proud_frac": 0.0088,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10438033390652007,
+        "ring_concentration": 0.34700785336269313,
+        "theta_breaks": 0.010413426018638053
+      },
+      "safeguards": {
+        "surface_support": 0.9420285785437017,
+        "joint_agreement": 0.8291229066136815,
+        "ring_coverage_min": 0.8670734446357715
+      },
+      "mIoU": 0.811,
+      "proxy_score": 0.8539657641228846
+    },
+    {
+      "run_id": "opus/replay_ring_shift_probe_ring1_phase3_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 0.7032838118314312,
+        "lining_r_residual": 0.001422615058295662,
+        "proud_frac": 0.01276,
+        "intensity_contrast": 97.0,
+        "low_intensity_frac": 0.12051513868834905,
+        "ring_concentration": 0.3387118237166534,
+        "theta_breaks": 0.006545423439341269
+      },
+      "safeguards": {
+        "surface_support": 0.9277215938504286,
+        "joint_agreement": 0.7666741775574584,
+        "ring_coverage_min": 0.5276836939241031
+      },
+      "mIoU": 0.802,
+      "proxy_score": 0.7714251454007471
+    },
+    {
+      "run_id": "opus/replay_theta_split_probe_ring0_K_pi_from_mirror_off_denoise_2p55_3p05",
+      "features": {
+        "lining_frac": 0.7018270021668034,
+        "lining_r_residual": 0.0013900437174649838,
+        "proud_frac": 0.0088,
+        "intensity_contrast": 62.0,
+        "low_intensity_frac": 0.10438033390652007,
+        "ring_concentration": 0.3576806108377762,
+        "theta_breaks": 0.010328445604776047
+      },
+      "safeguards": {
+        "surface_support": 0.9420285785437017,
+        "joint_agreement": 0.8292194319238749,
+        "ring_coverage_min": 0.8670734446357715
+      },
+      "mIoU": 0.832,
+      "proxy_score": 0.8319149719958707
+    },
+    {
+      "run_id": "opus/replay_theta_split_probe_ring2_A2_from_mirror_k_proud5",
+      "features": {
+        "lining_frac": 0.7032838118314312,
+        "lining_r_residual": 0.001422615058295662,
+        "proud_frac": 0.01276,
+        "intensity_contrast": 97.0,
+        "low_intensity_frac": 0.12051513868834905,
+        "ring_concentration": 0.3387118237166534,
+        "theta_breaks": 0.0065446860099317
+      },
+      "safeguards": {
+        "surface_support": 0.9277215938504286,
+        "joint_agreement": 0.7666478873239436,
+        "ring_coverage_min": 0.5276836939241031
+      },
+      "mIoU": 0.813,
+      "proxy_score": 0.771426734145119
+    },
+    {
+      "run_id": "opus/replay_theta_split_ring2_theta12p0_from_proud_r010_6mm_pack",
+      "features": {
+        "lining_frac": 0.6892374490842689,
+        "lining_r_residual": 0.0013817995912044356,
+        "proud_frac": 0.0096,
+        "intensity_contrast": 54.0,
+        "low_intensity_frac": 0.09166893658134295,
+        "ring_concentration": 0.34922047094198816,
+        "theta_breaks": 0.006726973659458621
+      },
+      "safeguards": {
+        "surface_support": 0.9421269577073511,
+        "joint_agreement": 0.741275167785235,
+        "ring_coverage_min": 0.6885070137296364
+      },
+      "mIoU": 0.917,
+      "proxy_score": 0.8733687739160259
+    },
+    {
+      "run_id": "opus/replay_theta_split_ring2_theta12p8_from_transfer_a45_pack",
+      "features": {
+        "lining_frac": 0.687182668062106,
+        "lining_r_residual": 0.001376763788240254,
+        "proud_frac": 0.00916,
+        "intensity_contrast": 54.0,
+        "low_intensity_frac": 0.09121097405616234,
+        "ring_concentration": 0.3493099299671482,
+        "theta_breaks": 0.006701805864985782
+      },
+      "safeguards": {
+        "surface_support": 0.9438421875660369,
+        "joint_agreement": 0.738063063063063,
+        "ring_coverage_min": 0.6878220210262977
+      },
+      "mIoU": 0.916,
+      "proxy_score": 0.8713280309842146
+    }
+  ],
+  "notes": "Quality proxy fitted on GT-free measurements of final.csv from data/development/1-1/grok/tune, data/development/1-1/opus/tune. Score features only enter fit_proxy. surface_support, joint_agreement, and ring_coverage_min are validity checks stored per arm and are not score inputs. Arms without intensity are dropped. Ground truth is the training target only. In-sample and leave-one-arm-out MAE are still one scan. Leave-one-arm-out is not an unseen tunnel. Not a released proxy. Not accepted wisdom."
+}
