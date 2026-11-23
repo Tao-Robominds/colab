@@ -59,10 +59,10 @@ class PriorAgentTests(unittest.TestCase):
         opus_page = "# Staggered tune experience (opus)\n\n## seed\n\nMechanism: seed.\n"
         (root / "dikw/wisdom/staggered_tune_experience_grok.md").write_text(grok_page)
         (root / "dikw/wisdom/staggered_tune_experience_opus.md").write_text(opus_page)
-        (root / "dikw/wisdom/1_1_quality_proxy.json").write_text(
+        (root / "dikw/wisdom/staggered_quality_proxy.json").write_text(
             json.dumps(
                 {
-                    "proxy_id": "1_1_quality_v1",
+                    "proxy_id": "staggered_quality_v1",
                     "status": "development_fit_pending",
                     "fit_rows_digest": "seed",
                     "n_rows": 0,
@@ -72,7 +72,7 @@ class PriorAgentTests(unittest.TestCase):
         )
         self.grok_experience = grok_page
         self.opus_experience = opus_page
-        self.standing_quality = (root / "dikw/wisdom/1_1_quality_proxy.json").read_bytes()
+        self.standing_quality = (root / "dikw/wisdom/staggered_quality_proxy.json").read_bytes()
         (root / "configs/families/staggered").mkdir(parents=True)
         for name, body in {
             "parameters_family.json": {"family_mode": "staggered"},
@@ -691,7 +691,7 @@ class PriorAgentTests(unittest.TestCase):
             (self.root / "dikw/wisdom/staggered_tune_experience.md").exists()
         )
         self.assertEqual(
-            (self.root / "dikw/wisdom/1_1_quality_proxy.json").read_bytes(),
+            (self.root / "dikw/wisdom/staggered_quality_proxy.json").read_bytes(),
             self.standing_quality,
         )
         self.assertFalse((self.root / "data/development/1-1/tune").exists())

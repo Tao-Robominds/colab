@@ -472,7 +472,7 @@ def run_episode(
             from rsi4tun.quality_proxy import maybe_write_quality_proxy
 
             _, proxy_written = maybe_write_quality_proxy(
-                path=root / "dikw/wisdom/1_1_quality_proxy.json",
+                path=root / "dikw/wisdom/staggered_quality_proxy.json",
                 development_case=root / "data/development" / tunnel_id,
             )
 

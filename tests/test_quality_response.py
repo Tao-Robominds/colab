@@ -38,7 +38,7 @@ class QualityResponseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tune = ROOT / "data/development/1-1/grok/tune"
-        cls.quality_path = ROOT / "dikw/wisdom/1_1_quality_proxy.json"
+        cls.quality_path = ROOT / "dikw/wisdom/staggered_quality_proxy.json"
         cls.experience_path = ROOT / "dikw/wisdom/staggered_tune_experience_grok.md"
         cls.quality_bytes = (
             cls.quality_path.read_bytes() if cls.quality_path.is_file() else b""
@@ -166,7 +166,7 @@ class QualityResponseTests(unittest.TestCase):
                 (eval_dir / "performance.md").write_text(
                     f"- Mean IoU (mIoU): {miou:.3f}\n"
                 )
-            out = tmp / "1_1_quality_proxy.json"
+            out = tmp / "staggered_quality_proxy.json"
             path, written = maybe_write_quality_proxy(path=out, development_case=development)
             self.assertTrue(written)
             first = json.loads(path.read_text())

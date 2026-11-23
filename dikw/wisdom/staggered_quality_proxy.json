@@ -1,5 +1,5 @@
 {
-  "proxy_id": "1_1_quality_v1",
+  "proxy_id": "staggered_quality_v1",
   "target": "final_3d_semantic_miou",
   "status": "development_fit_pending",
   "scope": {
@@ -54,8 +54,8 @@
     -0.19483628842025055
   ],
   "intercept": 0.7861573033707868,
-  "evidence_contract_digest": "1-1-quality-proxy-v1",
-  "backend": "1_1_quality",
+  "evidence_contract_digest": "staggered-quality-proxy-v1",
+  "backend": "staggered_quality",
   "validation_receipt": "development_fit_pending",
   "fit_rows_digest": "8af80832b012a3b66d2fc7f63b4a1641fd8c74e222758f114886f945b109b28b",
   "n_rows": 89,

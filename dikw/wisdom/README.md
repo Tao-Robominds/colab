@@ -29,6 +29,6 @@ Scan `data/scans/1-1.txt`.
 
 - Grok experience: [`staggered_tune_experience_grok.md`](staggered_tune_experience_grok.md)
 - Opus experience: [`staggered_tune_experience_opus.md`](staggered_tune_experience_opus.md)
-- Quality proxy (GT-free cloud features): [`1_1_quality_proxy.json`](1_1_quality_proxy.json)
+- Quality proxy (GT-free cloud features): [`staggered_quality_proxy.json`](staggered_quality_proxy.json)
 
 A prior-agent episode loads every `staggered_tune_experience_<model>.md`, writes arms under `data/development/<tunnel>/<model>/tune`, rewrites that model's experience page, and refits the quality proxy when those arms add a fit row. The archived 1-1 arms live in `data/development/1-1/grok/tune` and `data/development/1-1/opus/tune`. The quality proxy stays `development_fit_pending`. It is not a released proxy. It is not accepted wisdom.

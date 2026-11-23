@@ -24,9 +24,9 @@ SAFEGUARD_IDS = (
     "joint_agreement",
     "ring_coverage_min",
 )
-CONTRACT = "1-1-quality-proxy-v1"
-BACKEND = "1_1_quality"
-PROXY_ID = "1_1_quality_v1"
+CONTRACT = "staggered-quality-proxy-v1"
+BACKEND = "staggered_quality"
+PROXY_ID = "staggered_quality_v1"
 DEFAULT_TUNE = Path("data/development/1-1/grok/tune")
 PROUD_RADIUS_M = 0.10
 PROUD_RESIDUAL_M = 0.005
@@ -606,7 +606,7 @@ def write_quality_proxy(
     tune_root: Path | None = None,
     development_case: Path | None = None,
 ) -> Path:
-    out = Path(path or "dikw/wisdom/1_1_quality_proxy.json")
+    out = Path(path or "dikw/wisdom/staggered_quality_proxy.json")
     if tune_root is not None:
         roots = [Path(tune_root)]
     else:
@@ -633,7 +633,7 @@ def maybe_write_quality_proxy(
     path: Path | None = None,
     development_case: Path | None = None,
 ) -> tuple[Path, bool]:
-    out = Path(path or "dikw/wisdom/1_1_quality_proxy.json")
+    out = Path(path or "dikw/wisdom/staggered_quality_proxy.json")
     roots = iter_tune_roots(development_case)
     if not roots:
         return out, False
