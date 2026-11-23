@@ -2,7 +2,7 @@
 
 | Level | Path | Role |
 | --- | --- | --- |
-| Data | `dikw/data/` | Experiment observation summaries and `logs/` |
+| Data | `dikw/data/` | Experiment observation summaries |
 | Information | `dikw/information/` | Organised context, source provenance, and provisional research notes |
 | Knowledge | `dikw/knowledge/` | Tested concepts learned from experiments |
 | Wisdom | `dikw/wisdom/` | Ordered strategies and fitted formulas synthesised from tested knowledge |

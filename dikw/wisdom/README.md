@@ -14,7 +14,7 @@ Promote an item only when evidence and executable support justify it. Directory 
 
 ## What does not belong here
 
-- Trial narratives and daily logs. Those stay under `dikw/data/logs/`.
+- Trial narratives and score tables. Those stay under `dikw/data/`.
 - Working notes and open explanations. Those stay under `dikw/information/research_notes/`.
 - Hand-picked weights described as learned.
 - A released gate. A prior with receipt `development_fit_pending` is not a released proxy.

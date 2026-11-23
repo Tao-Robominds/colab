@@ -8,7 +8,7 @@ from typing import Callable
 
 from prior_agent.artifacts import write_arm_diff
 from prior_agent.client import OpusClient, parse_action
-from prior_agent.dikw import record_arm
+from prior_agent.dikw import rebuild_tune_shelves
 from prior_agent.experience import load_all_experience_pages, render_experience_page
 from prior_agent.prompt import build_system_prompt, load_identity
 from prior_agent.runner import (
@@ -422,14 +422,6 @@ def run_episode(
                 f"Mean IoU {metrics['mIoU']} did not rise above parent {parent_miou}."
             )
         write_arm_diff(tune_root, name, str(source) if source else None)
-        record_arm(
-            root / "dikw",
-            name,
-            action,
-            metrics,
-            spill,
-            kept,
-        )
         entry = {
             "name": name,
             "action": kind,
@@ -466,6 +458,8 @@ def run_episode(
         )
         if metrics["mIoU"] >= target and kept:
             break
+
+    rebuild_tune_shelves(root, tunnel_id)
 
     wisdom_path = None
     proxy_written = False

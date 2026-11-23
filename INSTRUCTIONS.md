@@ -181,7 +181,7 @@ Arm A repairs the fixture's three missing depth columns. Arm B applies a phase c
 | `hypotheses.phase_limits_k` | A | +0.25 | 0 | 0 |
 | `hypotheses.phase_limits_k` | B | 0 | −0.05 | −0.0125 |
 
-Each centre has a registered interval half-width of 0.005 in the corresponding units. These widths are demonstration parameters, not measured uncertainty. The model definitions and scope are in [the hypothesis note](dikw/knowledge/hypotheses/depth_vs_phase.md).
+Each centre has a registered interval half-width of 0.005 in the corresponding units. These widths are demonstration parameters, not measured uncertainty.
 
 The observed synthetic responses, in the table's metric order, are A: `(+0.25, −0.10, −0.025)` and B: `(0, −0.05, −0.0125)`. Their resulting boundary differences are +0.025 and +0.0375. The first prediction matches and the second fails. The recorded diagnosis is `h1_supported`; `causal_status` remains `unconfirmed`. The agreement of both models on B does not invalidate the discrimination supplied by A. Other explanations remain possible.
 
@@ -261,7 +261,6 @@ The RST and demonstration summary records carry `synthetic: true` and `learning_
 | `dikw/information/` | Organised experiment information, source provenance, and provisional research notes |
 | `dikw/knowledge/` | Hypotheses and claims |
 | `dikw/wisdom/` | Standing principles synthesised from tested knowledge |
-| `dikw/data/logs/` | Daily DIKW synthesis logs (not wisdom) |
 | `tests/` | Evidence, validation, protocol, integrity, and source-version tests |
 | `environment.lock.json` | Digests and substrate pins for the local environment |
 

@@ -8,7 +8,7 @@ This example exercises the architecture without running SAM or using research da
 
 The fixture baseline has three missing columns in a twelve-column depth map, a depth-coverage difference of −0.25, a K-phase difference of +0.20 turns, and a boundary symmetric-distance difference of +0.05. Arm A repairs the missing columns. Arm B applies a direct phase correction of 0.05 turns. Every fixture run produces all required logical stage artefacts and final synthetic point labels.
 
-The comparison is computed before the executable hypotheses are registered. The boundary feature is selected as the new candidate; it is absent from the active fixture proxy. Candidate feature records link to the comparison. The hypotheses and prediction regions are described in [the hypothesis note](../hypotheses/depth_vs_phase.md).
+The comparison is computed before the executable hypotheses are registered. The boundary feature is selected as the new candidate; it is absent from the active fixture proxy. Candidate feature records link to the comparison.
 
 ## Fixture outcomes
 
