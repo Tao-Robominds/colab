@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Callable
 
 from prior_agent.artifacts import write_arm_diff
-from prior_agent.client import OpusClient, parse_action
+from prior_agent.client import OpusClient, env_with_file, parse_action
 from prior_agent.dikw import rebuild_tune_shelves
 from prior_agent.experience import load_all_experience_pages, render_experience_page
 from prior_agent.prompt import build_system_prompt, load_identity
@@ -20,6 +20,15 @@ from prior_agent.runner import (
     spill_count,
     start_stage_from_overrides,
 )
+
+
+def api_model_for(root: Path, model_id: str | None) -> str | None:
+    """Map a tune-directory model id to the hub chat model name."""
+    if model_id is None:
+        return None
+    if model_id == "opus":
+        return env_with_file(root).get("LLM_MODEL_OPUS", "claude-opus-5.5")
+    return model_id
 
 
 ChatFn = Callable[[list[dict[str, str]]], str]
@@ -193,19 +202,21 @@ def _clone_source_params(
     source_arm: str | None,
     dest: Path,
     overrides: dict,
+    *,
+    family: str | None = None,
 ) -> Path:
     if source_arm:
         source_params = tune_root / "params" / source_arm
         base = source_params if source_params.is_dir() else family_dir
     else:
         base = family_dir
-    return clone_params(base, dest, overrides)
+    return clone_params(base, dest, overrides, family=family)
 
 
 def run_episode(
     root: Path,
     tunnel_id: str = "1-1",
-    target: float = 0.9,
+    target: float | None = None,
     max_full_runs: int = 12,
     model_id: str | None = None,
     chat: ChatFn | None = None,
@@ -215,18 +226,31 @@ def run_episode(
 ) -> dict:
     root = root.resolve()
     if chat is None:
-        client = OpusClient(root)
+        client = OpusClient(root, model=api_model_for(root, model_id))
         chat = client.complete
         if model_id is None:
-            model_id = client.model
+            model_id = "opus" if client.model else "model"
     if model_id is None:
         model_id = "model"
     slug = model_slug(model_id)
     tune_root = root / "data/development" / tunnel_id / slug / "tune"
     tune_root.mkdir(parents=True, exist_ok=True)
-    family_dir = root / "configs/families/staggered"
+    from prior_agent.plan_rules import (
+        MAX_NO_RISE,
+        apply_try_result,
+        family_for_tunnel,
+        plan_stopped,
+        target_for_family,
+    )
+
+    family = family_for_tunnel(tunnel_id)
+    family_dir = root / "configs/families" / (
+        "staggered" if family == "sample" else family
+    )
     if tunnel_id == "sample":
         family_dir = root / "configs/families/sample"
+    if target is None:
+        target = target_for_family(family)
     scan_path = root / "data/scans" / f"{tunnel_id}.txt"
     identity_path = root / ".cursor/rules/private/identity.mdc"
     identity = load_identity(identity_path) if identity_path.is_file() else ""
@@ -258,11 +282,20 @@ def run_episode(
             best = {"name": entry["name"], "mIoU": entry["mIoU"]}
         elif entry.get("mIoU", 0) > best["mIoU"] and best["name"] is None:
             best = {"name": entry["name"], "mIoU": entry["mIoU"]}
+    parent_arm = best["name"] or ""
+    parent_miou = float(best["mIoU"] or 0.0)
+    no_rise = 0
+    for entry in reversed(history):
+        if entry.get("kept") and float(entry.get("mIoU") or 0.0) + 1e-12 >= parent_miou:
+            break
+        if entry.get("action") == "stop":
+            continue
+        no_rise += 1
 
     system_message = {"role": "system", "content": system}
     notice: dict | None = None
 
-    while full_runs < max_full_runs and best["mIoU"] < target:
+    while not plan_stopped(parent_miou, no_rise, target=target) and full_runs < max_full_runs:
         raw = chat(
             [
                 system_message,
@@ -281,7 +314,18 @@ def run_episode(
             ]
         )
         notice = None
-        action = parse_action(raw)
+        try:
+            action = parse_action(raw)
+        except (ValueError, json.JSONDecodeError) as exc:
+            notice = {
+                "error": "action_json_invalid",
+                "detail": str(exc),
+                "hint": (
+                    "Reply with one JSON object only: action, name, "
+                    "rationale, predicted_miou, and optional overrides."
+                ),
+            }
+            continue
         name = str(action.get("name") or f"arm_{len(history) + 1}")
         if name in done_names:
             notice = {
@@ -297,16 +341,17 @@ def run_episode(
 
         kind = action.get("action")
         if kind == "stop":
-            if full_runs < max_full_runs and best["mIoU"] < target:
+            if not plan_stopped(parent_miou, no_rise, target=target):
                 notice = {
                     "error": "stop_rejected_budget_remaining",
                     "full_runs_left": max_full_runs - full_runs,
-                    "best_miou": best["mIoU"],
+                    "no_rise": no_rise,
+                    "no_rise_budget": MAX_NO_RISE,
+                    "best_miou": parent_miou,
                     "target_miou": target,
                     "hint": (
-                        "Do not stop while full runs remain and mean IoU is "
-                        "below the target. Try a different mechanism from the "
-                        "loaded experience."
+                        "Do not stop while the no-rise budget remains and mean "
+                        "IoU is below the target. A rise resets the 10-try budget."
                     ),
                 }
                 prediction_path.unlink(missing_ok=True)
@@ -330,6 +375,7 @@ def run_episode(
                     family_dir,
                     tune_root / "params" / name,
                     overrides,
+                    family=family,
                 )
                 run_dir = run_full(
                     root,
@@ -348,7 +394,7 @@ def run_episode(
                     }
                     prediction_path.unlink(missing_ok=True)
                     continue
-                start_stage = start_stage_from_overrides(overrides)
+                start_stage = start_stage_from_overrides(overrides, family=family)
                 if start_stage == 1:
                     notice = {
                         "error": "unfolding_requires_full_run",
@@ -362,6 +408,7 @@ def run_episode(
                     str(source),
                     tune_root / "params" / name,
                     overrides,
+                    family=family,
                 )
                 run_dir = run_replay(
                     root,
@@ -441,13 +488,20 @@ def run_episode(
         history.append(entry)
         done_names.add(name)
         (tune_root / f"{name}_result.json").write_text(json.dumps(entry, indent=2) + "\n")
-        if kept and metrics["mIoU"] > best["mIoU"]:
-            best = {"name": name, "mIoU": metrics["mIoU"]}
+        parent_arm, parent_miou, no_rise = apply_try_result(
+            parent_arm=parent_arm or name,
+            parent_miou=parent_miou if parent_arm else -1.0,
+            no_rise=no_rise,
+            child_arm=name,
+            child_miou=float(metrics["mIoU"]),
+        )
+        best = {"name": parent_arm, "mIoU": parent_miou}
         (tune_root / "progress.json").write_text(
             json.dumps(
                 {
                     "best": best,
                     "full_runs": full_runs,
+                    "no_rise": no_rise,
                     "last": entry,
                     "completed": len(history),
                     "model_id": model_id,
@@ -456,7 +510,7 @@ def run_episode(
             )
             + "\n"
         )
-        if metrics["mIoU"] >= target and kept:
+        if plan_stopped(parent_miou, no_rise, target=target):
             break
 
     rebuild_tune_shelves(root, tunnel_id)
@@ -472,7 +526,7 @@ def run_episode(
             from rsi4tun.quality_proxy import maybe_write_quality_proxy
 
             _, proxy_written = maybe_write_quality_proxy(
-                path=root / "dikw/wisdom/staggered_quality_proxy.json",
+                path=root / "dikw/wisdom/staggered_miou_proxy.md",
                 development_case=root / "data/development" / tunnel_id,
             )
 
@@ -480,14 +534,28 @@ def run_episode(
         "tunnel_id": tunnel_id,
         "model_id": model_id,
         "target": target,
-        "reached_target": best["mIoU"] >= target,
+        "reached_target": parent_miou >= target,
         "best": best,
         "full_runs": full_runs,
+        "no_rise": no_rise,
         "history": history,
         "tune_root": str(tune_root),
         "wisdom_path": str(wisdom_path) if wisdom_path else None,
         "proxy_written": proxy_written,
     }
+    from prior_agent.close_plan import close_plan
+
+    close_summary = None
+    if plan_stopped(parent_miou, no_rise, target=target):
+        close_summary = close_plan(root, family)
+        if not close_summary.get("architecture_ok", True):
+            raise RuntimeError(
+                "architecture_audit_open:"
+                + ",".join(
+                    item["id"] for item in close_summary.get("architecture_audit") or []
+                )
+            )
+    summary["close_plan"] = close_summary
     (tune_root / "episode_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (tune_root / "progress.json").write_text(
         json.dumps(

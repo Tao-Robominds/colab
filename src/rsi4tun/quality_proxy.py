@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from statistics import mean
+from typing import Mapping
 
 import numpy as np
 import pandas as pd
@@ -19,15 +20,19 @@ FEATURE_IDS = (
     "ring_concentration",
     "theta_breaks",
 )
+FEATURE_IDS_V2 = FEATURE_IDS + ("ring_concentration_deficit",)
 SAFEGUARD_IDS = (
     "surface_support",
     "joint_agreement",
     "ring_coverage_min",
 )
 CONTRACT = "staggered-quality-proxy-v1"
+CONTRACT_V2 = "staggered-quality-proxy-v2"
 BACKEND = "staggered_quality"
 PROXY_ID = "staggered_quality_v1"
+PROXY_ID_V2 = "staggered_quality_v2"
 DEFAULT_TUNE = Path("data/development/1-1/grok/tune")
+DEFAULT_PROXY_MD = Path("dikw/wisdom/staggered_miou_proxy.md")
 PROUD_RADIUS_M = 0.10
 PROUD_RESIDUAL_M = 0.005
 SURFACE_BAND_M = 0.05
@@ -36,6 +41,169 @@ PROUD_SAMPLE = 25_000
 SURFACE_SAMPLE = 25_000
 JOINT_JUMP_R_M = 0.003
 JOINT_JUMP_INTENSITY = 50.0
+FORMULA_KEEP = (
+    "proxy_id",
+    "target",
+    "status",
+    "scope",
+    "feature_ids",
+    "safeguard_ids",
+    "centres",
+    "scales",
+    "weights",
+    "intercept",
+    "evidence_contract_digest",
+    "backend",
+    "validation_receipt",
+    "fit_rows_digest",
+    "n_rows",
+    "in_sample_mae",
+    "leave_one_arm_out_mae",
+    "best_run_id",
+    "best_observed_miou",
+    "best_proxy_score",
+    "equation",
+    "notes",
+    "ring_concentration_floor",
+    "deployment_correction",
+    "wrap_theta_gate",
+    "verification",
+)
+
+
+def family_miou_proxy_path(
+    family: str = "staggered",
+    root: Path | str | None = None,
+) -> Path:
+    base = Path(root) if root is not None else Path()
+    return base / "dikw" / "wisdom" / f"{family}_miou_proxy.md"
+
+
+def family_tune_experience_path(
+    family: str = "staggered",
+    root: Path | str | None = None,
+) -> Path:
+    base = Path(root) if root is not None else Path()
+    return base / "dikw" / "wisdom" / f"{family}_tune_experience.md"
+
+
+def compact_proxy_formula(raw: Mapping) -> dict:
+    return {key: raw[key] for key in FORMULA_KEEP if key in raw}
+
+
+def extract_proxy_block(text: str, version: str = "v2") -> dict:
+    heading = f"## {version.lower()}"
+    start = text.lower().find(heading)
+    if start < 0:
+        raise ValueError(f"missing_proxy_block:{version}")
+    rest = text[start + len(heading) :]
+    next_heading = rest.find("\n## ")
+    block = rest if next_heading < 0 else rest[:next_heading]
+    fence = "```json"
+    fence_at = block.find(fence)
+    if fence_at < 0:
+        raise ValueError(f"missing_proxy_json:{version}")
+    payload = block[fence_at + len(fence) :]
+    end = payload.find("```")
+    if end < 0:
+        raise ValueError(f"unclosed_proxy_json:{version}")
+    return json.loads(payload[:end].strip())
+
+
+def load_proxy_record(
+    path: Path | str | None = None,
+    *,
+    version: str = "v2",
+) -> dict:
+    path = Path(path or DEFAULT_PROXY_MD)
+    if path.suffix == ".json":
+        return json.loads(path.read_text())
+    return extract_proxy_block(path.read_text(), version=version)
+
+
+def proxy_formula_present(
+    path: Path | str | None = None,
+    *,
+    version: str = "v2",
+) -> bool:
+    path = Path(path or DEFAULT_PROXY_MD)
+    if not path.is_file():
+        return False
+    try:
+        load_proxy_record(path, version=version)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return False
+    return True
+
+
+def write_proxy_markdown(
+    path: Path | str,
+    *,
+    v1: Mapping | None = None,
+    v2: Mapping | None = None,
+    try_rule: str | None = None,
+) -> Path:
+    out = Path(path)
+    existing_v1 = None
+    existing_v2 = None
+    if out.is_file():
+        text = out.read_text()
+        try:
+            existing_v1 = extract_proxy_block(text, "v1")
+        except ValueError:
+            existing_v1 = None
+        try:
+            existing_v2 = extract_proxy_block(text, "v2")
+        except ValueError:
+            existing_v2 = None
+    record_v1 = compact_proxy_formula(v1) if v1 is not None else existing_v1
+    record_v2 = compact_proxy_formula(v2) if v2 is not None else existing_v2
+    if record_v1 is None and record_v2 is None:
+        raise ValueError("missing_proxy_formula")
+    active = record_v2 or record_v1
+    loo = float(active.get("leave_one_arm_out_mae") or 0.0)
+    ins = float(active.get("in_sample_mae") or 0.0)
+    rule = try_rule or (
+        "Try rule: keep a try only if the proxy score rises versus the parent cloud "
+        "**and** no safeguard falls among `surface_support`, `joint_agreement`, and "
+        "`ring_coverage_min`. Leave-one-arm-out MAE (v2): "
+        f"**{loo:.3f}**. In-sample MAE (v2): **{ins:.3f}**. "
+        "A proxy rise smaller than that error is noise, not a win. "
+        "Do not load this page as accepted wisdom."
+    )
+    parts = [
+        "# Staggered mean IoU proxy",
+        "",
+        "Status: `development_fit_pending`. Family staggered. Scan `data/scans/1-1.txt`.",
+        "",
+        rule,
+        "",
+    ]
+    if record_v1 is not None:
+        parts.extend(
+            [
+                "## v1",
+                "",
+                "```json",
+                json.dumps(record_v1, indent=2),
+                "```",
+                "",
+            ]
+        )
+    if record_v2 is not None:
+        parts.extend(
+            [
+                "## v2",
+                "",
+                "```json",
+                json.dumps(record_v2, indent=2),
+                "```",
+                "",
+            ]
+        )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(parts).rstrip() + "\n")
+    return out
 
 
 def measure_from_arrays(
@@ -46,6 +214,7 @@ def measure_from_arrays(
     theta: np.ndarray | None = None,
     rings: np.ndarray | None = None,
     intensity: np.ndarray | None = None,
+    lining_label_max: int = 6,
 ) -> dict[str, dict[str, float]]:
     pred = np.asarray(pred)
     radius = np.asarray(radius, dtype=np.float64)
@@ -54,8 +223,10 @@ def measure_from_arrays(
         raise ValueError("empty_cloud")
     if intensity is None:
         raise ValueError("intensity_required")
+    if int(lining_label_max) < 1:
+        raise ValueError("lining_label_max_invalid")
     intensity = np.asarray(intensity, dtype=np.float64)
-    lining = (pred >= 1) & (pred <= 6)
+    lining = (pred >= 1) & (pred <= int(lining_label_max))
     lining_count = int(lining.sum())
     surface = _independent_surface(h, theta, radius)
     on_surface = np.abs(radius - surface) <= SURFACE_SUPPORT_M
@@ -101,6 +272,7 @@ def features_from_arrays(
     theta: np.ndarray | None = None,
     rings: np.ndarray | None = None,
     intensity: np.ndarray | None = None,
+    lining_label_max: int = 6,
 ) -> dict[str, float]:
     return measure_from_arrays(
         pred,
@@ -109,10 +281,15 @@ def features_from_arrays(
         theta=theta,
         rings=rings,
         intensity=intensity,
+        lining_label_max=lining_label_max,
     )["features"]
 
 
-def measure_from_final_csv(path: Path) -> dict[str, dict[str, float]]:
+def measure_from_final_csv(
+    path: Path,
+    *,
+    lining_label_max: int = 6,
+) -> dict[str, dict[str, float]]:
     path = Path(path)
     header = pd.read_csv(path, nrows=0).columns.tolist()
     if "intensity" not in header:
@@ -127,6 +304,7 @@ def measure_from_final_csv(path: Path) -> dict[str, dict[str, float]]:
         theta=frame["theta"].to_numpy(dtype=np.float64) if "theta" in frame.columns else None,
         rings=frame["pred_ring"].to_numpy() if "pred_ring" in frame.columns else None,
         intensity=frame["intensity"].to_numpy(dtype=np.float64),
+        lining_label_max=lining_label_max,
     )
 
 
@@ -606,7 +784,7 @@ def write_quality_proxy(
     tune_root: Path | None = None,
     development_case: Path | None = None,
 ) -> Path:
-    out = Path(path or "dikw/wisdom/staggered_quality_proxy.json")
+    out = Path(path or DEFAULT_PROXY_MD)
     if tune_root is not None:
         roots = [Path(tune_root)]
     else:
@@ -624,16 +802,18 @@ def write_quality_proxy(
         for record in measurements
     )
     record = quality_proxy_record(rows, row_roots=roots, measurements=measurements)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(record, indent=2) + "\n")
-    return out
+    if out.suffix == ".json":
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(record, indent=2) + "\n")
+        return out
+    return write_proxy_markdown(out, v1=record)
 
 
 def maybe_write_quality_proxy(
     path: Path | None = None,
     development_case: Path | None = None,
 ) -> tuple[Path, bool]:
-    out = Path(path or "dikw/wisdom/staggered_quality_proxy.json")
+    out = Path(path or DEFAULT_PROXY_MD)
     roots = iter_tune_roots(development_case)
     if not roots:
         return out, False
@@ -656,9 +836,463 @@ def maybe_write_quality_proxy(
     )
     record = quality_proxy_record(rows, row_roots=roots, measurements=measurements)
     if out.is_file():
-        existing = json.loads(out.read_text())
+        try:
+            existing = load_proxy_record(out, version="v1")
+        except (OSError, ValueError, json.JSONDecodeError):
+            existing = {}
         if existing.get("fit_rows_digest") == record["fit_rows_digest"]:
             return out, False
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(record, indent=2) + "\n")
+    if out.suffix == ".json":
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(record, indent=2) + "\n")
+    else:
+        write_proxy_markdown(out, v1=record)
     return out, True
+
+
+def development_ring_concentration_floor(proxy_record: dict) -> float:
+    """Minimum ring_concentration on development arms excluding closed wrap_theta rows.
+
+    The absolute minimum over all 275 rows is wrap_theta-only (~0.296). Those rows are
+    a closed kind. The remaining support floor is the bound used for the deployment
+    clamp: scores stay flat on the 1-1 / 2-1 cluster and move only when concentration
+    falls through that floor (the mth_11p0 false peak).
+    """
+    if proxy_record.get("ring_concentration_floor") is not None:
+        return float(proxy_record["ring_concentration_floor"])
+    correction = proxy_record.get("deployment_correction") or {}
+    if correction.get("ring_concentration_floor") is not None:
+        return float(correction["ring_concentration_floor"])
+    values = []
+    for arm in proxy_record.get("arms", []):
+        run_id = str(arm.get("run_id", ""))
+        if "wrap_theta" in run_id:
+            continue
+        features = arm.get("features") or {}
+        value = features.get("ring_concentration")
+        if isinstance(value, (int, float)):
+            values.append(float(value))
+    if not values:
+        raise ValueError("missing_development_ring_concentration")
+    return float(min(values))
+
+
+def apply_ring_concentration_floor(
+    features: Mapping[str, float],
+    floor: float,
+) -> dict[str, float]:
+    out = dict(features)
+    if "ring_concentration" not in out:
+        raise ValueError("proxy_feature_unavailable")
+    if float(out["ring_concentration"]) < float(floor):
+        out["ring_concentration"] = float(floor)
+    return out
+
+
+def ring_concentration_deficit(
+    features: Mapping[str, float],
+    floor: float,
+) -> float:
+    if "ring_concentration" not in features:
+        raise ValueError("proxy_feature_unavailable")
+    return max(0.0, float(floor) - float(features["ring_concentration"]))
+
+
+def frozen_proxy_from_record(raw: Mapping) -> FrozenProxy:
+    from dataclasses import fields as dataclass_fields
+
+    allowed = {field.name for field in dataclass_fields(FrozenProxy)}
+    payload = {key: value for key, value in raw.items() if key in allowed}
+    if "validation_receipt" not in payload:
+        payload["validation_receipt"] = raw.get("status", "development_fit_pending")
+    for key in (
+        "feature_ids",
+        "centres",
+        "scales",
+        "weights",
+        "fit_case_ids",
+        "fit_group_ids",
+    ):
+        if key in payload and isinstance(payload[key], list):
+            payload[key] = tuple(payload[key])
+    return FrozenProxy(**payload)
+
+
+def load_standing_proxy(
+    path: Path | str | None = None,
+    *,
+    version: str = "v2",
+) -> FrozenProxy:
+    raw = load_proxy_record(path, version=version)
+    return frozen_proxy_from_record(raw)
+
+
+def predict_corrected(
+    features: Mapping[str, float],
+    proxy: FrozenProxy,
+    proxy_path: Path | str | None = None,
+) -> float:
+    """Standing linear score plus the deployment hinge below the concentration floor.
+
+    The seven linear weights stay frozen. Below the development support floor (excluding
+    closed wrap_theta rows), an extra hinge term with one weight pulls the false peak
+    `mth_11p0` to its ground-truth mIoU. On the 1-1 / 2-1 cluster the hinge is zero.
+    """
+    path = Path(proxy_path or DEFAULT_PROXY_MD)
+    record = load_proxy_record(path, version="v1")
+    correction = record.get("deployment_correction") or {}
+    floor = correction.get("ring_concentration_floor")
+    if floor is None:
+        floor = development_ring_concentration_floor(record)
+    floor = float(floor)
+    base = proxy.predict(features, proxy.evidence_contract_digest, proxy.backend)
+    deficit = ring_concentration_deficit(features, floor)
+    if deficit <= 0.0:
+        return base
+    weight = correction.get("deficit_weight")
+    scale = correction.get("deficit_scale")
+    if weight is None or scale is None or float(scale) <= 0:
+        # Clamp-only fallback when the one-arm weight has not been written yet.
+        clamped = apply_ring_concentration_floor(features, floor)
+        return proxy.predict(
+            clamped, proxy.evidence_contract_digest, proxy.backend
+        )
+    return max(
+        0.0,
+        min(1.0, base + float(weight) * deficit / float(scale)),
+    )
+
+
+def fit_deficit_weight_for_peak(
+    *,
+    features: Mapping[str, float],
+    target_miou: float,
+    proxy: FrozenProxy,
+    floor: float,
+    scale: float,
+) -> float:
+    """Solve the single hinge weight so the corrected peak score equals target_miou."""
+    base = proxy.predict(features, proxy.evidence_contract_digest, proxy.backend)
+    deficit = ring_concentration_deficit(features, floor)
+    if deficit <= 0.0 or float(scale) <= 0.0:
+        raise ValueError("deficit_weight_undefined")
+    return float((float(target_miou) - base) * float(scale) / deficit)
+
+
+def ring_concentration_floor_from_measurements(measurements: list[dict]) -> float:
+    """Minimum ring_concentration among rows whose run_id does not contain wrap_theta."""
+    values = []
+    for record in measurements:
+        if "wrap_theta" in str(record.get("run_id", "")):
+            continue
+        features = record.get("features") or {}
+        value = features.get("ring_concentration")
+        if isinstance(value, (int, float)):
+            values.append(float(value))
+    if not values:
+        raise ValueError("missing_development_ring_concentration")
+    return float(min(values))
+
+
+def features_with_deficit(
+    features: Mapping[str, float],
+    floor: float,
+) -> dict[str, float]:
+    out = {key: float(features[key]) for key in FEATURE_IDS}
+    out["ring_concentration_deficit"] = ring_concentration_deficit(features, floor)
+    return out
+
+
+def rows_with_deficit(
+    measurements: list[dict],
+    floor: float,
+) -> tuple[DevelopmentRow, ...]:
+    return tuple(
+        DevelopmentRow(
+            "1-1",
+            "1-1",
+            record["run_id"],
+            tuple(
+                (key, float(features_with_deficit(record["features"], floor)[key]))
+                for key in FEATURE_IDS_V2
+            ),
+            float(record["mIoU"]),
+            False,
+        )
+        for record in measurements
+    )
+
+
+def fit_quality_proxy_v2(
+    rows: tuple[DevelopmentRow, ...],
+) -> FrozenProxy:
+    return fit_proxy(
+        rows,
+        FEATURE_IDS_V2,
+        proxy_id=PROXY_ID_V2,
+        evidence_contract_digest=CONTRACT_V2,
+        backend=BACKEND,
+    )
+
+
+def leave_one_arm_out_mae_v2(measurements: list[dict]) -> float | None:
+    """Leave-one-arm-out MAE with floor recomputed from each training fold."""
+    errors = []
+    by_id = {record["run_id"]: record for record in measurements}
+    for held_id in by_id:
+        train = [record for record in measurements if record["run_id"] != held_id]
+        if len(train) < 2:
+            continue
+        floor = ring_concentration_floor_from_measurements(train)
+        fitted = fit_quality_proxy_v2(rows_with_deficit(train, floor))
+        held = by_id[held_id]
+        feats = features_with_deficit(held["features"], floor)
+        pred = fitted.predict(feats, CONTRACT_V2, BACKEND)
+        errors.append(abs(pred - float(held["mIoU"])))
+    if not errors:
+        return None
+    return float(mean(errors))
+
+
+def predict_with_proxy_record(
+    features: Mapping[str, float],
+    proxy: FrozenProxy,
+    proxy_record: Mapping,
+) -> float:
+    """Score features with a fitted proxy; inject deficit when the record carries a floor."""
+    if "ring_concentration_deficit" in proxy.feature_ids:
+        floor = proxy_record.get("ring_concentration_floor")
+        if floor is None:
+            raise ValueError("missing_ring_concentration_floor")
+        feats = features_with_deficit(features, float(floor))
+    else:
+        feats = {key: float(features[key]) for key in FEATURE_IDS}
+    return proxy.predict(feats, proxy.evidence_contract_digest, proxy.backend)
+
+
+def wrap_theta_mae(
+    arms: list[dict],
+    *,
+    score_key: str = "proxy_score",
+) -> float:
+    wrap = [arm for arm in arms if "wrap_theta" in str(arm.get("run_id", ""))]
+    if not wrap:
+        raise ValueError("missing_wrap_theta_arms")
+    return float(
+        mean(abs(float(arm[score_key]) - float(arm["mIoU"])) for arm in wrap)
+    )
+
+
+def quality_proxy_record_v2(
+    measurements: list[dict],
+    *,
+    row_roots: list[Path],
+    proxy: FrozenProxy | None = None,
+    leave_one_arm_out: float | None = None,
+) -> dict:
+    floor = ring_concentration_floor_from_measurements(measurements)
+    fitted_rows = rows_with_deficit(measurements, floor)
+    fitted = proxy or fit_quality_proxy_v2(fitted_rows)
+    scores = [
+        fitted.predict(dict(row.features), CONTRACT_V2, BACKEND) for row in fitted_rows
+    ]
+    best = max(range(len(fitted_rows)), key=lambda index: scores[index])
+    loo = leave_one_arm_out if leave_one_arm_out is not None else leave_one_arm_out_mae_v2(
+        measurements
+    )
+    if loo is None:
+        loo = float(
+            mean(abs(score - row.final_miou) for score, row in zip(scores, fitted_rows))
+        )
+    roots = []
+    for path in row_roots:
+        path = Path(path)
+        try:
+            roots.append(str(path.resolve().relative_to(Path.cwd().resolve())))
+        except ValueError:
+            roots.append(str(path))
+    by_id = {record["run_id"]: record for record in measurements}
+    arm_records = []
+    for row, score in zip(fitted_rows, scores):
+        payload = by_id.get(row.run_id, {})
+        feats = dict(row.features)
+        arm_records.append(
+            {
+                "run_id": row.run_id,
+                "features": {key: float(feats[key]) for key in FEATURE_IDS_V2},
+                "safeguards": {
+                    key: float(payload.get("safeguards", {}).get(key, 0.0))
+                    for key in SAFEGUARD_IDS
+                },
+                "mIoU": float(row.final_miou),
+                "proxy_score": float(score),
+            }
+        )
+    return {
+        "proxy_id": fitted.proxy_id,
+        "target": "final_3d_semantic_miou",
+        "status": "development_fit_pending",
+        "scope": {
+            "family": "staggered",
+            "scan": "data/scans/1-1.txt",
+            "case_id": "1-1",
+            "group_id": "1-1",
+            "rows": roots if len(roots) > 1 else roots[0],
+        },
+        "feature_ids": list(fitted.feature_ids),
+        "safeguard_ids": list(SAFEGUARD_IDS),
+        "ring_concentration_floor": floor,
+        "centres": list(fitted.centres),
+        "scales": list(fitted.scales),
+        "weights": list(fitted.weights),
+        "intercept": fitted.intercept,
+        "evidence_contract_digest": fitted.evidence_contract_digest,
+        "backend": fitted.backend,
+        "validation_receipt": fitted.validation_receipt,
+        "fit_rows_digest": fitted.fit_rows_digest,
+        "n_rows": len(fitted_rows),
+        "in_sample_mae": float(
+            mean(abs(score - row.final_miou) for score, row in zip(scores, fitted_rows))
+        ),
+        "leave_one_arm_out_mae": loo,
+        "best_run_id": fitted_rows[best].run_id,
+        "best_observed_miou": fitted_rows[best].final_miou,
+        "best_proxy_score": scores[best],
+        "equation": "clip(intercept + sum(weight_i * (x_i - centre_i) / scale_i), 0, 1)",
+        "arms": arm_records,
+        "notes": (
+            "Quality proxy v2 fitted on 1-1 only. Eighth feature is "
+            "ring_concentration_deficit = max(0, floor - ring_concentration), "
+            "where floor is the minimum ring_concentration among non-wrap_theta "
+            "1-1 arms. No 2-1 labels enter the fit. No deployment_correction hinge. "
+            "Not a released proxy. Not accepted wisdom."
+        ),
+    }
+
+
+def wrap_theta_mae_with_proxy(
+    measurements: list[dict],
+    proxy: FrozenProxy,
+    *,
+    feature_ids: tuple[str, ...] = FEATURE_IDS,
+) -> float:
+    wrap = [row for row in measurements if "wrap_theta" in str(row.get("run_id", ""))]
+    if not wrap:
+        raise ValueError("missing_wrap_theta_arms")
+    errors = []
+    for row in wrap:
+        feats = {key: float(row["features"][key]) for key in feature_ids}
+        score = proxy.predict(feats, proxy.evidence_contract_digest, proxy.backend)
+        errors.append(abs(score - float(row["mIoU"])))
+    return float(mean(errors))
+
+
+def verify_quality_proxy_v2(
+    record: dict,
+    *,
+    standing_path: Path | None = None,
+    deployment_tune: Path | None = None,
+    gt_all_path: Path | None = None,
+    standing_loo_mae: float | None = None,
+) -> dict:
+    """1-1 LOO (already on record) plus 2-1 holdout MAE and argmax check."""
+    standing_path = Path(standing_path or DEFAULT_PROXY_MD)
+    deployment_tune = Path(deployment_tune or "data/deployment/2-1/grok/tune")
+    gt_all_path = Path(gt_all_path or "data/deployment/2-1/grok/tune/_gt_all.json")
+    standing = load_standing_proxy(standing_path, version="v1")
+    standing_raw = load_proxy_record(standing_path, version="v1")
+    if standing_loo_mae is None:
+        standing_loo_mae = float(standing_raw["leave_one_arm_out_mae"])
+    v2 = frozen_proxy_from_record(record)
+    gt_arms = json.loads(gt_all_path.read_text())["arms"]
+    best_gt = max(float(arm["gt_mean_iou"]) for arm in gt_arms)
+    scored: list[tuple[float, float, float, str]] = []
+    for arm in gt_arms:
+        path = deployment_tune / f"{arm['arm']}_result.json"
+        if not path.is_file():
+            continue
+        result = json.loads(path.read_text())
+        feats = result.get("cloud_features")
+        if not isinstance(feats, dict) or "ring_concentration" not in feats:
+            continue
+        v2_score = predict_with_proxy_record(feats, v2, record)
+        base_feats = {key: float(feats[key]) for key in FEATURE_IDS}
+        v1_score = standing.predict(
+            base_feats, standing.evidence_contract_digest, standing.backend
+        )
+        scored.append(
+            (v2_score, v1_score, float(arm["gt_mean_iou"]), str(arm["arm"]))
+        )
+    if not scored:
+        raise ValueError("empty_2_1_holdout")
+    scored.sort(reverse=True)
+    top_v2, _, top_gt, top_arm = scored[0]
+    mae_v2 = float(mean(abs(v2_s - gt) for v2_s, _, gt, _ in scored))
+    mae_v1 = float(mean(abs(v1_s - gt) for _, v1_s, gt, _ in scored))
+    return {
+        "leave_one_arm_out_mae_1_1": float(record["leave_one_arm_out_mae"]),
+        "standing_leave_one_arm_out_mae_1_1": float(standing_loo_mae),
+        "holdout_mae_2_1_v2": mae_v2,
+        "holdout_mae_2_1_standing_predict": mae_v1,
+        "argmax_2_1": {
+            "arm": top_arm,
+            "proxy_score": float(top_v2),
+            "gt_mean_iou": float(top_gt),
+            "best_gt_mean_iou": float(best_gt),
+            "gap_to_best_gt": float(abs(top_gt - best_gt)),
+        },
+        "n_holdout_arms": len(scored),
+    }
+
+
+def write_quality_proxy_v2(
+    path: Path | None = None,
+    development_case: Path | None = None,
+    *,
+    standing_path: Path | None = None,
+    skip_loo: bool = False,
+) -> Path:
+    """Fit v2 on 1-1 only, gate on wrap_theta error drop, verify, write the formula."""
+    out = Path(path or DEFAULT_PROXY_MD)
+    standing_path = Path(standing_path or DEFAULT_PROXY_MD)
+    roots = iter_tune_roots(development_case) or [DEFAULT_TUNE]
+    measurements = load_quality_measurements(tune_roots=roots)
+    loo = None if skip_loo else leave_one_arm_out_mae_v2(measurements)
+    record = quality_proxy_record_v2(
+        measurements, row_roots=roots, leave_one_arm_out=loo
+    )
+    standing = load_standing_proxy(standing_path, version="v1")
+    standing_raw = load_proxy_record(standing_path, version="v1")
+    v1_wrap = wrap_theta_mae_with_proxy(measurements, standing)
+    v2_wrap = wrap_theta_mae(record["arms"])
+    if not (v2_wrap < v1_wrap):
+        record["wrap_theta_gate"] = {
+            "passed": False,
+            "standing_mae": v1_wrap,
+            "v2_mae": v2_wrap,
+            "note": (
+                "Fitted deficit weight did not pull 1-1 wrap_theta arms down. "
+                "Stopped without solving a replacement weight from mth_11p0."
+            ),
+        }
+        if out.suffix == ".json":
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(record, indent=2) + "\n")
+        else:
+            write_proxy_markdown(out, v2=record)
+        raise ValueError("wrap_theta_in_sample_error_did_not_fall")
+    record["wrap_theta_gate"] = {
+        "passed": True,
+        "standing_mae": v1_wrap,
+        "v2_mae": v2_wrap,
+    }
+    record["verification"] = verify_quality_proxy_v2(
+        record,
+        standing_path=standing_path,
+        standing_loo_mae=float(standing_raw["leave_one_arm_out_mae"]),
+    )
+    if out.suffix == ".json":
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(record, indent=2) + "\n")
+        return out
+    return write_proxy_markdown(out, v2=record)

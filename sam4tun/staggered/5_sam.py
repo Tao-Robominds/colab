@@ -38,7 +38,7 @@ _SRC = os.path.join(_REPO_ROOT, "src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 from helpers.theta_wrap import crop_image_theta, paste_patch_theta, wrap_prompt_y
-from helpers.ring_theta_split import split_ring_source_by_theta
+from helpers.ring_theta_split import apply_ring_theta_splits, normalize_ring_theta_splits
 from helpers.dark_lining import drop_dark_lining
 
 tunnel_id = sys.argv[1]
@@ -760,27 +760,24 @@ if ring_label_shifts:
             pred_vals[mask & (original == src)] = dst
         print(f"ring_label_shift: ring={ring_id} steps={steps} points={int(mask.sum())}")
     updated_df["pred"] = pred_vals
-ring_theta_split = dict(config.get("ring_theta_split") or {})
-if ring_theta_split:
-    updated_df["pred"] = split_ring_source_by_theta(
+ring_theta_splits = normalize_ring_theta_splits(config.get("ring_theta_split"))
+if ring_theta_splits:
+    updated_df["pred"] = apply_ring_theta_splits(
         updated_df["pred"].to_numpy(),
         source_labels,
         updated_df["pred_ring"].to_numpy(),
         updated_df["theta"].to_numpy(),
-        ring=int(ring_theta_split["ring"]),
-        source_label=int(ring_theta_split["source_label"]),
-        theta_cut=float(ring_theta_split["theta"]),
-        below_label=int(ring_theta_split["below_label"]),
-        at_or_above_label=int(ring_theta_split["at_or_above_label"]),
+        ring_theta_splits,
     )
-    selected = (source_labels == int(ring_theta_split["source_label"])) & (
-        updated_df["pred_ring"].to_numpy() == int(ring_theta_split["ring"])
-    )
-    print(
-        f"ring_theta_split: ring={int(ring_theta_split['ring'])} "
-        f"source={int(ring_theta_split['source_label'])} "
-        f"theta={float(ring_theta_split['theta'])} points={int(selected.sum())}"
-    )
+    for ring_theta_split in ring_theta_splits:
+        selected = (source_labels == int(ring_theta_split["source_label"])) & (
+            updated_df["pred_ring"].to_numpy() == int(ring_theta_split["ring"])
+        )
+        print(
+            f"ring_theta_split: ring={int(ring_theta_split['ring'])} "
+            f"source={int(ring_theta_split['source_label'])} "
+            f"theta={float(ring_theta_split['theta'])} points={int(selected.sum())}"
+        )
 dark_lining_below = config.get("dark_lining_below")
 if dark_lining_below is not None:
     labels_before = updated_df["pred"].to_numpy()

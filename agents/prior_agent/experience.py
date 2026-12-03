@@ -28,21 +28,43 @@ PROSE_LABELS = {
     "falsifier": "Falsifier",
 }
 
+EXPERIENCE_ALIASES = {
+    "gpt-5.6-sol": "gpt",
+    "gemini-3.5-flash": "gemini",
+}
+
+
+def experience_stem(model_id: str) -> str:
+    text = (model_id or "model").strip()
+    if text in EXPERIENCE_ALIASES:
+        return EXPERIENCE_ALIASES[text]
+    slug = model_slug(text)
+    if slug in EXPERIENCE_ALIASES:
+        return EXPERIENCE_ALIASES[slug]
+    return slug
+
+
+def experience_dir(root: Path) -> Path:
+    return Path(root) / "dikw/wisdom/experience"
+
 
 def experience_path(root: Path, model_id: str) -> Path:
-    return root / "dikw/wisdom" / f"staggered_tune_experience_{model_slug(model_id)}.md"
+    return experience_dir(root) / f"staggered_tune_experience_{experience_stem(model_id)}.md"
+
+
+def experience_archive_path(root: Path, name: str) -> Path:
+    return experience_dir(root) / f"staggered_tune_experience_{name}.md"
+
+
+def distilled_experience_path(root: Path) -> Path:
+    return Path(root) / "dikw/wisdom/staggered_tune_experience.md"
 
 
 def load_all_experience_pages(root: Path) -> str:
-    wisdom = root / "dikw/wisdom"
-    if not wisdom.is_dir():
+    path = distilled_experience_path(root)
+    if not path.is_file():
         return ""
-    parts: list[str] = []
-    for path in sorted(wisdom.glob("staggered_tune_experience_*.md")):
-        text = path.read_text().strip()
-        if text:
-            parts.append(text)
-    return "\n\n".join(parts)
+    return path.read_text().strip()
 
 
 def _evidence_block(diff: dict) -> str:

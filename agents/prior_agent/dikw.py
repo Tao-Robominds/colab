@@ -61,7 +61,7 @@ def _data_page(tunnel_id: str, rows: list[dict]) -> str:
         )
     best = rows[0]
     lines = [
-        f"# {tunnel_id} tune measurements",
+        f"# {tunnel_id} GT tune measurements",
         "",
         f"Best mean IoU so far: **{_fmt(best['mIoU'])}** on `{best['model']}/{best['name']}`.",
         "",
@@ -88,67 +88,6 @@ def _data_page(tunnel_id: str, rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _information_page(tunnel_id: str, rows: list[dict]) -> str:
-    lines = [
-        f"# What the {tunnel_id} tune held fixed",
-        "",
-        f"Measurements: [`dikw/data/{tunnel_id.replace('-', '_')}_tune.md`]"
-        f"(../data/{tunnel_id.replace('-', '_')}_tune.md).",
-        "",
-        "A `full_run` clones a parameter pack and runs stages 1–6. "
-        "A `replay` copies an existing parent arm in the same model tune directory "
-        "and does not rerun earlier stages than the overridden keys require.",
-        "",
-        "| model | arm | action | parent | overrides |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    for row in rows:
-        parent = row["parent"] or ""
-        if parent:
-            parent = f"`{parent}`"
-        overrides = json.dumps(row["overrides"], sort_keys=True)
-        action = f"`{row['action']}`" if row["action"] else ""
-        lines.append(
-            f"| {row['model']} | `{row['name']}` | {action} | {parent} | `{overrides}` |"
-        )
-    lines.append("")
-    return "\n".join(lines)
-
-
-def _knowledge_page(tunnel_id: str, rows: list[dict], experience_links: list[str]) -> str:
-    data_name = f"{tunnel_id.replace('-', '_')}_tune.md"
-    if not rows:
-        body = (
-            f"# {tunnel_id} tune claims\n\n"
-            "Status: proposed. No scored arms yet.\n"
-        )
-        return body
-    best = rows[0]
-    links = "\n".join(f"- {link}" for link in experience_links) or "- _(none)_"
-    return "\n".join(
-        [
-            f"# {tunnel_id} tune claims",
-            "",
-            "Status: proposed. The measurements support these relations on "
-            f"`data/scans/{tunnel_id}.txt`, family `staggered`. "
-            "They are not accepted beyond that scan. They are not accepted wisdom.",
-            "",
-            f"Scores: [`dikw/data/{data_name}`](../../data/{data_name}). "
-            f"Arm controls: [`dikw/information/{data_name}`](../../information/{data_name}).",
-            "",
-            f"Best observed mean IoU on this scan is **{_fmt(best['mIoU'])}** on "
-            f"`{best['model']}/{best['name']}`.",
-            "",
-            "Experience pages for this scan:",
-            links,
-            "",
-            "The quality proxy fit under `dikw/wisdom/` is a development fit on this scan. "
-            "It is not an accepted formula.",
-            "",
-        ]
-    )
-
-
 def rebuild_tune_shelves(
     root: Path,
     tunnel_id: str = "1-1",
@@ -157,21 +96,10 @@ def rebuild_tune_shelves(
     dikw = root / "dikw"
     development = root / "data" / "development" / tunnel_id
     rows = _load_tune_arms(development)
-    stem = f"{tunnel_id.replace('-', '_')}_tune.md"
-    experience_links = []
-    wisdom = dikw / "wisdom"
-    if wisdom.is_dir():
-        for path in sorted(wisdom.glob("staggered_tune_experience_*.md")):
-            experience_links.append(f"[`dikw/wisdom/{path.name}`](../../wisdom/{path.name})")
+    stem = f"{tunnel_id.replace('-', '_')}_gt_tune.md"
     written = {
         "data": dikw / "data" / stem,
-        "information": dikw / "information" / stem,
-        "knowledge": dikw / "knowledge" / "claims" / stem,
     }
     written["data"].parent.mkdir(parents=True, exist_ok=True)
-    written["information"].parent.mkdir(parents=True, exist_ok=True)
-    written["knowledge"].parent.mkdir(parents=True, exist_ok=True)
     written["data"].write_text(_data_page(tunnel_id, rows))
-    written["information"].write_text(_information_page(tunnel_id, rows))
-    written["knowledge"].write_text(_knowledge_page(tunnel_id, rows, experience_links))
     return written

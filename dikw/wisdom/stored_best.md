@@ -45,13 +45,16 @@ The stored best is the parent. A stored best never falls.
 - case: continuous
 - pack: `configs/families/continuous`
 - floor: 0.850
-- stored best: 0.850
-- arm: `data/development/3-1/baseline`
+- stored best: 0.872
+- arm: `data/development/3-1/grok/tune/replay_template_scale_1p02_on_best`
 
 ### Gain
 
-- 0.850 -> 0.850 | labelled baseline | stored best is the baseline | arm=`data/development/3-1/baseline`
+- 0.850 -> 0.861 | mirror_k_geometry=False | K FN is mostly Background on ring 1 / theta [8.5,10); try opposite mirror. | arm=`replay_mirror_off_from_baseline`
+- 0.861 -> 0.872 | template_scale=1.02 | Grow K/AB templates; residual K/B1 FN is Background. | arm=`replay_template_scale_1p02_on_best`
 
 ### Pain
 
-- none yet
+- mask_theta_low 1.55->1.20 | 0.850 -> 0.642 | do not move the theta gate this far on a working 0.850 pack
+- mask_r_high 3.00->2.97 | 0.850 -> 0.209 | do not move mask_r_* on a working 0.850 pack; it also resets the SAM depth scale
+- mask_r_low 2.85->2.82 | 0.850 -> 0.239 | do not move mask_r_* on a working 0.850 pack; it also resets the SAM depth scale

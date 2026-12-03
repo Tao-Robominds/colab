@@ -204,7 +204,9 @@ def deep_set(data: dict, patch: dict) -> None:
             data[key] = value
 
 
-def filter_overrides(overrides: dict) -> dict:
+def filter_overrides(overrides: dict, *, family: str | None = None) -> dict:
+    from prior_agent.plan_rules import CONTINUOUS_UNSUPPORTED_SAM
+
     clean: dict = {}
     for fname, patch in (overrides or {}).items():
         if fname not in ALLOWED_FILES:
@@ -216,14 +218,20 @@ def filter_overrides(overrides: dict) -> dict:
                 raise ValueError(f"rejected_param_key:{fname}:{key}")
             if key not in allowed:
                 raise ValueError(f"disallowed_param_key:{fname}:{key}")
+            if (
+                family == "continuous"
+                and fname == "parameters_sam.json"
+                and key in CONTINUOUS_UNSUPPORTED_SAM
+            ):
+                raise ValueError(f"unsupported_continuous_sam_key:{key}")
             kept[key] = value
         if kept:
             clean[fname] = kept
     return clean
 
 
-def start_stage_from_overrides(overrides: dict) -> int:
-    cleaned = filter_overrides(overrides)
+def start_stage_from_overrides(overrides: dict, *, family: str | None = None) -> int:
+    cleaned = filter_overrides(overrides, family=family)
     earliest = 6
     for stage, fname in STAGE_FILES.items():
         if fname in cleaned:
@@ -233,11 +241,17 @@ def start_stage_from_overrides(overrides: dict) -> int:
     return 1 if not cleaned else earliest
 
 
-def clone_params(family_dir: Path, dest: Path, overrides: dict) -> Path:
+def clone_params(
+    family_dir: Path,
+    dest: Path,
+    overrides: dict,
+    *,
+    family: str | None = None,
+) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(family_dir, dest)
-    for fname, patch in filter_overrides(overrides).items():
+    for fname, patch in filter_overrides(overrides, family=family).items():
         path = dest / fname
         data = json.loads(path.read_text()) if path.is_file() else {}
         deep_set(data, patch)

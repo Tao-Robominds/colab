@@ -29,13 +29,18 @@ def env_with_file(root: Path) -> dict[str, str]:
 
 
 class OpusClient:
-    def __init__(self, root: Path, env: dict[str, str] | None = None):
+    def __init__(
+        self,
+        root: Path,
+        env: dict[str, str] | None = None,
+        model: str | None = None,
+    ):
         self.env = env if env is not None else env_with_file(root)
         base = self.env.get("LLM_BASE_URL", "").rstrip("/")
         key = self.env.get("LLM_API_KEY", "")
         if not base or not key:
             raise ValueError("missing_llm_credentials")
-        self.model = self.env.get("LLM_MODEL_OPUS", "claude-opus-5.5")
+        self.model = model or self.env.get("LLM_MODEL_OPUS", "claude-opus-5.5")
         timeout = float(self.env.get("LLM_TIMEOUT_SECONDS", "300"))
         max_tokens = int(self.env.get("LLM_MAX_OUTPUT_TOKENS", "8192"))
         max_tokens = min(max(max_tokens, 256), 8192)

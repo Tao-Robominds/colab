@@ -39,9 +39,7 @@ class QualityResponseTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tune = ROOT / "data/development/1-1/grok/tune"
         cls.quality_path = ROOT / "dikw/wisdom/staggered_miou_proxy.md"
-        cls.experience_path = (
-            ROOT / "dikw/knowledge/experience/staggered_tune_experience_grok.md"
-        )
+        cls.experience_path = ROOT / "dikw/wisdom/staggered_tune_experience.md"
         cls.quality_bytes = (
             cls.quality_path.read_bytes() if cls.quality_path.is_file() else b""
         )

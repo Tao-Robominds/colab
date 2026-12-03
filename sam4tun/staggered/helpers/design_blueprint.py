@@ -11,7 +11,7 @@ _REPO_ROOT = _SAM4TUN_ROOT.parent
 
 CASE = "staggered"
 EXPECTED_SEGMENT_COUNT = 6
-EXPECTED_K_LAYOUT = "repeating_pattern"
+EXPECTED_K_LAYOUTS = ("repeating_pattern", "fixed_order")
 ALLOWED_K_LAYOUTS = ("repeating_pattern", "fixed_order", "irregular")
 _REQUIRED = (
     "inner_diameter_m",
@@ -54,10 +54,10 @@ def load_design_blueprint(subset_id: str | None = None) -> dict:
         raise SystemExit("segment_count must be 6 or 7")
     if k_layout not in ALLOWED_K_LAYOUTS:
         raise SystemExit(f"k_layout must be one of {ALLOWED_K_LAYOUTS}")
-    if segment_count != EXPECTED_SEGMENT_COUNT or k_layout != EXPECTED_K_LAYOUT:
+    if segment_count != EXPECTED_SEGMENT_COUNT or k_layout not in EXPECTED_K_LAYOUTS:
         raise SystemExit(
             f"Tunnel {subset} has segment_count={segment_count} k_layout={k_layout}; "
-            f"case {CASE} expects {EXPECTED_SEGMENT_COUNT} and {EXPECTED_K_LAYOUT}"
+            f"case {CASE} expects {EXPECTED_SEGMENT_COUNT} and one of {EXPECTED_K_LAYOUTS}"
         )
     if not isinstance(orientation, (list, tuple)) or len(orientation) != 2:
         raise SystemExit("orientation_xy must have two components")

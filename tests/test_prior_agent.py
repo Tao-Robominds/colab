@@ -48,6 +48,7 @@ class PriorAgentTests(unittest.TestCase):
             "---\nalwaysApply: true\n---\n\nI pursue novelty through evidence.\n"
         )
         (root / "dikw/wisdom").mkdir(parents=True)
+        (root / "dikw/wisdom/experience").mkdir(parents=True)
         grok_page = (
             "# Staggered tune experience (grok)\n\n"
             "## a45_a44_intensity_m1400\n\n"
@@ -57,10 +58,28 @@ class PriorAgentTests(unittest.TestCase):
             '"below_label": 2, "at_or_above_label": 1}}`.\n'
         )
         opus_page = "# Staggered tune experience (opus)\n\n## seed\n\nMechanism: seed.\n"
-        (root / "dikw/wisdom/staggered_tune_experience_grok.md").write_text(grok_page)
-        (root / "dikw/wisdom/staggered_tune_experience_opus.md").write_text(opus_page)
-        (root / "dikw/wisdom/staggered_quality_proxy.json").write_text(
-            json.dumps(
+        distilled = (
+            "# Staggered tune experience\n\n"
+            "## GT-free\n\n"
+            "### a45_a44_intensity_m1400\n\n"
+            "Intervention from grok archive.\n\n"
+            "## GT-required\n\n"
+            "# Staggered tune experience (opus)\n\n"
+            "## seed\n\n"
+            "Mechanism: seed.\n"
+        )
+        (root / "dikw/wisdom/experience/staggered_tune_experience_grok.md").write_text(
+            grok_page
+        )
+        (root / "dikw/wisdom/experience/staggered_tune_experience_opus.md").write_text(
+            opus_page
+        )
+        (root / "dikw/wisdom/staggered_tune_experience.md").write_text(distilled)
+        self.distilled_experience = distilled
+        (root / "dikw/wisdom/staggered_miou_proxy.md").write_text(
+            "# Staggered mean IoU proxy\n\n"
+            "## v1\n\n```json\n"
+            + json.dumps(
                 {
                     "proxy_id": "staggered_quality_v1",
                     "status": "development_fit_pending",
@@ -68,11 +87,11 @@ class PriorAgentTests(unittest.TestCase):
                     "n_rows": 0,
                 }
             )
-            + "\n"
+            + "\n```\n"
         )
         self.grok_experience = grok_page
         self.opus_experience = opus_page
-        self.standing_quality = (root / "dikw/wisdom/staggered_quality_proxy.json").read_bytes()
+        self.standing_quality = (root / "dikw/wisdom/staggered_miou_proxy.md").read_bytes()
         (root / "configs/families/staggered").mkdir(parents=True)
         for name, body in {
             "parameters_family.json": {"family_mode": "staggered"},
@@ -229,6 +248,8 @@ class PriorAgentTests(unittest.TestCase):
         summary = run_episode(
             self.root,
             model_id="opus",
+            target=0.9,
+            max_full_runs=2,
             chat=chat_all,
             run_full=self._fake_full,
             run_replay=self._fake_replay,
@@ -415,8 +436,14 @@ class PriorAgentTests(unittest.TestCase):
     def test_tracked_instructions_are_workflow_only(self):
         self.assertIn("mask_r_low", TRACKED_INSTRUCTIONS)
         self.assertIn("mask_r_high", TRACKED_INSTRUCTIONS)
+        self.assertIn("mask_theta_low", TRACKED_INSTRUCTIONS)
+        self.assertIn("mask_theta_high", TRACKED_INSTRUCTIONS)
+        self.assertIn("segment_width", TRACKED_INSTRUCTIONS)
+        self.assertIn("wrap_theta", TRACKED_INSTRUCTIONS)
         self.assertIn("parameters_denoising.json", TRACKED_INSTRUCTIONS)
         self.assertIn("angle", TRACKED_INSTRUCTIONS)
+        self.assertIn("mean IoU 0.95", TRACKED_INSTRUCTIONS)
+        self.assertIn("ring-wide ring_label_shifts on pred_ring 5", TRACKED_INSTRUCTIONS)
         self.assertNotIn("intensity_floor", TRACKED_INSTRUCTIONS)
         self.assertNotIn(
             "set it to the arm quality intensity_floor",
@@ -424,6 +451,20 @@ class PriorAgentTests(unittest.TestCase):
         )
         self.assertNotIn("apply a mechanism only as that loaded page states it", TRACKED_INSTRUCTIONS)
         self.assertNotIn("Keep testing a different mechanism", TRACKED_INSTRUCTIONS)
+
+    def test_client_uses_explicit_model_id(self):
+        from prior_agent.client import OpusClient
+
+        env = {
+            "LLM_BASE_URL": "https://example.test/v1",
+            "LLM_API_KEY": "test-key",
+            "LLM_MODEL_OPUS": "claude-opus-5.5",
+            "LLM_MAX_OUTPUT_TOKENS": "256",
+        }
+        client = OpusClient(self.root, env=env, model="gpt-5.6-sol")
+        self.assertEqual(client.model, "gpt-5.6-sol")
+        defaulted = OpusClient(self.root, env=env)
+        self.assertEqual(defaulted.model, "claude-opus-5.5")
 
     def test_stop_rejected_while_budget_remains(self):
         replies = iter(
@@ -489,6 +530,59 @@ class PriorAgentTests(unittest.TestCase):
             "early_stop",
             [entry["name"] for entry in summary["history"]],
         )
+
+    def test_invalid_action_json_is_retried(self):
+        replies = iter(
+            [
+                "not json at all",
+                json.dumps(
+                    {
+                        "action": "full_run",
+                        "name": "a01",
+                        "rationale": "start",
+                        "predicted_miou": 0.85,
+                        "overrides": {},
+                    }
+                ),
+                json.dumps(
+                    {
+                        "action": "replay",
+                        "name": "a02_rise",
+                        "rationale": "after retry",
+                        "predicted_miou": 0.91,
+                        "source_arm": "a01",
+                        "overrides": {
+                            "parameters_sam.json": {"proud_residual_mm": 5}
+                        },
+                    }
+                ),
+            ]
+        )
+        notices = []
+
+        def chat(messages):
+            content = messages[-1]["content"]
+            if "Write Mechanism" in content:
+                return EXPERIENCE_PROSE
+            payload = json.loads(content)
+            if payload.get("notice"):
+                notices.append(payload["notice"])
+            return next(replies)
+
+        summary = run_episode(
+            self.root,
+            model_id="opus",
+            target=0.9,
+            max_full_runs=2,
+            chat=chat,
+            run_full=self._fake_full,
+            run_replay=self._fake_replay,
+        )
+        self.assertTrue(
+            any(n.get("error") == "action_json_invalid" for n in notices)
+        )
+        self.assertTrue(summary["reached_target"])
+        self.assertEqual(summary["best"]["name"], "a02_rise")
 
     def test_start_stage_from_overrides(self):
         self.assertEqual(
@@ -684,14 +778,18 @@ class PriorAgentTests(unittest.TestCase):
         self.assertIn("Loaded experience pages:", writer_prompts[0])
         self.assertIn("a45_a44_intensity_m1400", writer_prompts[0])
         self.assertEqual(
-            (self.root / "dikw/wisdom/staggered_tune_experience_grok.md").read_text(),
+            (
+                self.root
+                / "dikw/wisdom/experience/staggered_tune_experience_grok.md"
+            ).read_text(),
             self.grok_experience,
         )
-        self.assertFalse(
-            (self.root / "dikw/wisdom/staggered_tune_experience.md").exists()
+        self.assertEqual(
+            (self.root / "dikw/wisdom/staggered_tune_experience.md").read_text(),
+            self.distilled_experience,
         )
         self.assertEqual(
-            (self.root / "dikw/wisdom/staggered_quality_proxy.json").read_bytes(),
+            (self.root / "dikw/wisdom/staggered_miou_proxy.md").read_bytes(),
             self.standing_quality,
         )
         self.assertFalse((self.root / "data/development/1-1/tune").exists())
@@ -765,7 +863,10 @@ class PriorAgentTests(unittest.TestCase):
             page,
         )
         self.assertEqual(
-            (self.root / "dikw/wisdom/staggered_tune_experience_grok.md").read_text(),
+            (
+                self.root
+                / "dikw/wisdom/experience/staggered_tune_experience_grok.md"
+            ).read_text(),
             self.grok_experience,
         )
         self.assertIn("prior_best", evidence_turns[0])
@@ -806,6 +907,7 @@ class PriorAgentTests(unittest.TestCase):
         pages = load_all_experience_pages(self.root)
         self.assertIn("a45_a44_intensity_m1400", pages)
         self.assertIn("Staggered tune experience (opus)", pages)
+        self.assertIn("## GT-free", pages)
         prior = load_prior_best(self.root, "1-1")
         by_model = {row["model"]: row for row in prior}
         self.assertEqual(by_model["grok"]["name"], "a45_a44_intensity_m1400")

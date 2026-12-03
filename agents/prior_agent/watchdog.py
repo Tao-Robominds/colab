@@ -25,7 +25,7 @@ def trim_log(path: Path, max_bytes: int = 2_000_000, keep_lines: int = 200) -> N
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     tunnel_id = os.environ.get("PRIOR_TUNNEL_ID", "1-1")
-    target = os.environ.get("PRIOR_TARGET", "0.9")
+    target = os.environ.get("PRIOR_TARGET", "0.95")
     max_full_runs = os.environ.get("PRIOR_MAX_FULL_RUNS", "12")
     model_id = os.environ.get("PRIOR_MODEL_ID") or os.environ.get("LLM_MODEL_OPUS", "opus")
     slug = model_slug(model_id)

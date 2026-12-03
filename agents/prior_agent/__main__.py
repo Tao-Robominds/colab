@@ -6,7 +6,7 @@ from pathlib import Path
 
 from prior_agent.client import OpusClient, env_with_file
 from prior_agent.experience import render_experience_page
-from prior_agent.loop import attach_arm_quality, load_completed, run_episode
+from prior_agent.loop import api_model_for, attach_arm_quality, load_completed, run_episode
 from prior_agent.runner import model_slug
 
 
@@ -14,7 +14,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prior_agent")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--tunnel-id", default="1-1")
-    parser.add_argument("--target", type=float, default=0.9)
+    parser.add_argument("--target", type=float, default=0.95)
     parser.add_argument("--max-full-runs", type=int, default=12)
     parser.add_argument("--model-id", default=None)
     parser.add_argument(
@@ -26,8 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     root = args.root.resolve()
     model_id = args.model_id
     if model_id is None:
-        env = env_with_file(root)
-        model_id = env.get("LLM_MODEL_OPUS", "opus")
+        model_id = "opus"
 
     if args.write_wisdom:
         tune_root = root / "data/development" / args.tunnel_id / model_slug(model_id) / "tune"
@@ -36,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
             history = [
                 attach_arm_quality(root, tune_root, entry) for entry in history
             ]
-        client = OpusClient(root)
+        client = OpusClient(root, model=api_model_for(root, model_id))
         path = render_experience_page(
             root,
             model_id,

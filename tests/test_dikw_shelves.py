@@ -22,8 +22,8 @@ class RebuildTuneShelvesTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         (self.root / "dikw/wisdom").mkdir(parents=True)
-        (self.root / "dikw/wisdom/staggered_tune_experience_fake.md").write_text(
-            "# fake experience\n"
+        (self.root / "dikw/wisdom/staggered_tune_experience.md").write_text(
+            "# distilled experience\n"
         )
         (self.root / "dikw/wisdom/keep_me.txt").write_text("untouched\n")
         self.wisdom_before = {
@@ -78,9 +78,8 @@ class RebuildTuneShelvesTests(unittest.TestCase):
     def test_rebuild_shapes_and_idempotence(self) -> None:
         written = rebuild_tune_shelves(self.root, "1-1")
         data = written["data"].read_text()
-        information = written["information"].read_text()
-        knowledge = written["knowledge"].read_text()
 
+        self.assertEqual(set(written), {"data"})
         self.assertIn("0.920", data)
         self.assertIn("best_arm", data)
         self.assertIn("0.917", data)
@@ -88,25 +87,9 @@ class RebuildTuneShelvesTests(unittest.TestCase):
         self.assertNotIn("overrides", data.lower())
         self.assertNotIn("mask_min", data)
 
-        self.assertIn("`full_run`", information)
-        self.assertIn("`a45_pack`", information)
-        self.assertIn("mask_min", information)
-        self.assertIn("does not rerun earlier stages", information)
-        self.assertIn("runs stages 1–6", information)
-        self.assertNotIn("Best mean IoU", information)
-        self.assertNotIn("Background", information)
-        self.assertNotIn("0.920", information)
-
-        self.assertIn("proposed", knowledge.lower())
-        self.assertIn("0.920", knowledge)
-        self.assertIn("best_arm", knowledge)
-        self.assertIn("staggered_tune_experience_fake.md", knowledge)
-        self.assertIn("not an accepted formula", knowledge.lower())
-
-        first = {key: path.read_text() for key, path in written.items()}
+        first = written["data"].read_text()
         rebuild_tune_shelves(self.root, "1-1")
-        for key, path in written.items():
-            self.assertEqual(first[key], path.read_text())
+        self.assertEqual(first, written["data"].read_text())
         self.assertEqual(written["data"].read_text().count("| opus | `best_arm` | 0.920 |"), 1)
 
         wisdom_after = {
@@ -115,13 +98,9 @@ class RebuildTuneShelvesTests(unittest.TestCase):
             if path.is_file()
         }
         self.assertEqual(self.wisdom_before, wisdom_after)
-
-    def test_information_has_overrides_without_class_iou_essay(self) -> None:
-        written = rebuild_tune_shelves(self.root, "1-1")
-        information = written["information"].read_text()
-        self.assertIn("parameters_sam.json", information)
-        self.assertNotIn("K-block IoU", information)
-        self.assertNotIn("scored mean IoU", information)
+        self.assertFalse((self.root / "dikw/information").exists())
+        self.assertFalse((self.root / "dikw/knowledge").exists())
+        self.assertTrue(written["data"].name.endswith("1_1_gt_tune.md"))
 
 
 if __name__ == "__main__":
