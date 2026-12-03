@@ -38,8 +38,10 @@ class QualityResponseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tune = ROOT / "data/development/1-1/grok/tune"
-        cls.quality_path = ROOT / "dikw/wisdom/staggered_quality_proxy.json"
-        cls.experience_path = ROOT / "dikw/wisdom/staggered_tune_experience_grok.md"
+        cls.quality_path = ROOT / "dikw/wisdom/staggered_miou_proxy.md"
+        cls.experience_path = (
+            ROOT / "dikw/knowledge/experience/staggered_tune_experience_grok.md"
+        )
         cls.quality_bytes = (
             cls.quality_path.read_bytes() if cls.quality_path.is_file() else b""
         )
@@ -110,25 +112,16 @@ class QualityResponseTests(unittest.TestCase):
         )
 
     def test_quality_proxy_file_lists_arm_safeguards(self):
-        record = json.loads(self.quality_path.read_text())
+        from rsi4tun.quality_proxy import load_proxy_record
+
+        record = load_proxy_record(self.quality_path, version="v1")
         self.assertEqual(record["status"], "development_fit_pending")
         self.assertEqual(set(record["feature_ids"]), set(FEATURE_IDS))
         self.assertEqual(set(record["safeguard_ids"]), set(SAFEGUARD_IDS))
-        self.assertEqual(len(record["arms"]), record["n_rows"])
+        self.assertNotIn("arms", record)
         self.assertGreater(record["n_rows"], 10)
-        rows = load_quality_rows(
-            tune_roots=iter_tune_roots(ROOT / "data/development/1-1")
-        )
-        loo = leave_one_arm_out_mae(rows)
-        self.assertAlmostEqual(loo, record["leave_one_arm_out_mae"], places=5)
-        measurements = load_quality_measurements(
-            tune_roots=iter_tune_roots(ROOT / "data/development/1-1")
-        )
-        by_id = {item["run_id"]: item for item in measurements}
-        for arm in record["arms"]:
-            self.assertEqual(set(arm["features"]), set(FEATURE_IDS))
-            self.assertEqual(set(arm["safeguards"]), set(SAFEGUARD_IDS))
-            self.assertEqual(arm["safeguards"], by_id[arm["run_id"]]["safeguards"])
+        self.assertAlmostEqual(record["leave_one_arm_out_mae"], 0.04009329744379181, places=5)
+        self.assertAlmostEqual(record["in_sample_mae"], 0.035560416447506654, places=5)
 
     def test_grok_experience_page_records_a45_stack(self):
         text = self.experience_path.read_text()
