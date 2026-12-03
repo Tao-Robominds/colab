@@ -19,7 +19,7 @@ Intervention: overrides `{"parameters_denoising.json": {"mask_r_high": 3.85, "ma
 
 Applicability: Kept arm on this scan. Ground-truth selection uses mean IoU.
 
-Predicted response: Seeded from a deployment arm that beat the labelled baseline under post-hoc GT. Denoise band 3.72-3.85 is the only change from the complex pack.
+Predicted response: Denoise band 3.72-3.85 is the only change from the complex pack.
 
 Falsifier: Mean IoU does not rise above the labelled baseline 0.818.
 
@@ -55,8 +55,8 @@ Observable signature: Not recorded as a separate cloud diagnosis for each flat a
 
 Intervention: Prefer a new signature that matches a residual error on the 0.869 cloud. Do not reopen the flat angle, ring-4, mirror, or proud-dose knobs as the next parent.
 
-Applicability: Development ground truth on scan 5-1. Deployment scores under `data/deployment/5-1` used `staggered_quality_v2`. A score of 1.0 with `surface_support` 0.053 is not a mean IoU. The deployment kept step (mask 3.75–3.85, proxy 0.652 to 0.683) is not the ground-truth parent. The ground-truth parent is mask 3.72–3.85.
+Applicability: Development ground truth on scan 5-1. The stored best parent is the proud pack on mask 3.72–3.85.
 
 Predicted response: A later try that starts from the stored best 0.869 and matches a residual error type can rise. A replay of a flat or failing knob cannot.
 
-Falsifier: Opening a flat 0.869 arm, a falling arm, or a staggered deployment proxy score as the parent of the next ground-truth try.
+Falsifier: Opening a flat 0.869 arm or a falling arm as the parent of the next ground-truth try.
