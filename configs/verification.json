@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-23",
-  "test_command": "PYTHONPATH=src:agents python -m unittest discover -s tests -v",
-  "notes": "Protocol stack removed. Remaining rsi4tun path is quality_proxy plus fit_proxy."
+  "date": "2026-12-03",
+  "test_command": "PYTHONPATH=agents python -m unittest discover -s tests -v",
+  "notes": "GT tune path only."
 }

@@ -4,7 +4,6 @@ Status: distilled experience for family complex. Scan `data/scans/5-1.txt`.
 Labelled baseline mean IoU: **0.818** at `data/development/5-1/baseline`.
 Stored best mean IoU: **0.869** at `data/development/5-1/grok/tune/replay_proud_r010_6mm_on_parent_band_3p72_3p85`.
 
-Proxy formula: [`complex_miou_proxy.md`](complex_miou_proxy.md).
 Clusters: 2 kept ground-truth rises.
 
 ## parent_band_3p72_3p85
@@ -55,8 +54,8 @@ Observable signature: Not recorded as a separate cloud diagnosis for each flat a
 
 Intervention: Prefer a new signature that matches a residual error on the 0.869 cloud. Do not reopen the flat angle, ring-4, mirror, or proud-dose knobs as the next parent.
 
-Applicability: Development ground truth on scan 5-1. The stored best parent is the proud pack on mask 3.72–3.85.
+Applicability: Development ground truth on scan 5-1. The best parent is the proud pack on mask 3.72–3.85.
 
-Predicted response: A later try that starts from the stored best 0.869 and matches a residual error type can rise. A replay of a flat or failing knob cannot.
+Predicted response: A later try that starts from the best 0.869 and matches a residual error type can rise. A replay of a flat or failing knob cannot.
 
 Falsifier: Opening a flat 0.869 arm or a falling arm as the parent of the next ground-truth try.

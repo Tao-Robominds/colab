@@ -3,14 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rsi4tun-executable-evidence"
+name = "rsi4tun"
 version = "0.3.0"
 requires-python = ">=3.11"
 dependencies = []
 readme = "INSTRUCTIONS.md"
-
-[project.scripts]
-rsi4tun = "rsi4tun.cli:main"
-
-[tool.setuptools.packages.find]
-where = ["src"]

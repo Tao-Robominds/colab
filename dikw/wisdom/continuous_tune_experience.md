@@ -3,9 +3,7 @@
 Status: distilled experience for family continuous. Scan `data/scans/3-1.txt`.
 Labelled baseline mean IoU: **0.850** at `data/development/3-1/baseline`.
 Episode parent tracks the best kept arm during the open plan. Target: **0.900**.
-`stored_best.md` updates at `close_plan`.
-
-Proxy formula: [`continuous_miou_proxy.md`](continuous_miou_proxy.md).
+`best.md` updates at `close_plan`.
 
 K row gate on the baseline accepts design row 1553 (2.9 px, anchor spread 5.3 px). K FN partners are mostly Background. A2 FN partners are Background, with many misses in theta [1.0, 1.5) below pack `mask_theta_low` 1.55.
 
@@ -37,5 +35,30 @@ Mean IoU: **0.861**.
 Class IoUs: {"A1-block": 0.912, "A2-block": 0.834, "A3-block": 0.93, "B1-block": 0.836, "B2-block": 0.927, "Background": 0.794, "K-block": 0.792}.
 Intervention: overrides `{"parameters_sam.json": {"mirror_k_geometry": false}}`.
 Rationale: K FN is mostly Background on ring 1 / theta [8.5,10); try opposite mirror.
+Applicability: Development ground truth on this scan.
+Falsifier: Mean IoU does not rise above the parent.
+## replay_k_height_840_on_replay_template_scale_1p02_on_best
+
+Mean IoU: **0.874**.
+Class IoUs: {"A1-block": 0.915, "A2-block": 0.824, "A3-block": 0.923, "B1-block": 0.895, "B2-block": 0.934, "Background": 0.836, "K-block": 0.79}.
+Intervention: overrides `{"parameters_sam.json": {"K_height": 840.0}}`.
+Rationale: K height micro-step above 823.8 for residual K FN.
+Applicability: Development ground truth on this scan.
+Falsifier: Mean IoU does not rise above the parent.
+## replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best
+
+Mean IoU: **0.880**.
+Class IoUs: {"A1-block": 0.918, "A2-block": 0.825, "A3-block": 0.926, "B1-block": 0.908, "B2-block": 0.936, "Background": 0.841, "K-block": 0.804}.
+Intervention: overrides `{"parameters_sam.json": {"crop_taper_mm": 800}}`.
+Rationale: Increase crop taper on the current parent.
+Applicability: Development ground truth on this scan.
+Falsifier: Mean IoU does not rise above the parent.
+
+## replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best
+
+Mean IoU: **0.879**.
+Class IoUs: {"A1-block": 0.918, "A2-block": 0.824, "A3-block": 0.924, "B1-block": 0.911, "B2-block": 0.936, "Background": 0.841, "K-block": 0.799}.
+Intervention: overrides `{"parameters_sam.json": {"K_height": 860.0}}`.
+Rationale: K height step above 840 on the current parent.
 Applicability: Development ground truth on this scan.
 Falsifier: Mean IoU does not rise above the parent.

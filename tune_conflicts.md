@@ -1,6 +1,6 @@
 # Tune conflicts
 
-Tuning, pipeline, strategy, and proxy disagreements.
+Tuning, pipeline, and strategy disagreements.
 Read this file by hand. `close_plan` does not fix these.
 Historic entries stay. Set status to `solved` when the disagreement is gone.
 

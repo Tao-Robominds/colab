@@ -33,10 +33,6 @@ from helpers import family_io
 from helpers import staggered_blocks as block_geometry
 from helpers.proud_lining import drop_proud_lining
 
-_REPO_ROOT = os.path.abspath(os.path.join(_SAM4TUN_DIR, "..", ".."))
-_SRC = os.path.join(_REPO_ROOT, "src")
-if _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
 from helpers.theta_wrap import crop_image_theta, paste_patch_theta, wrap_prompt_y
 from helpers.ring_theta_split import apply_ring_theta_splits, normalize_ring_theta_splits
 from helpers.dark_lining import drop_dark_lining
@@ -807,5 +803,8 @@ with open(paths["results_pkl"], "rb") as file:
 
 updated_df.to_csv(paths["final_csv"], index=False)
 df_pred.to_csv(paths["only_label"], index=False)
+_label_path = os.path.join(os.path.dirname(paths["state"]), "label_map.npy")
+np.save(_label_path, np.asarray(result_image, dtype=np.int32))
+print(f"Label map -> {_label_path}")
 print(f"SAM complete -> {paths['only_label']}")
 

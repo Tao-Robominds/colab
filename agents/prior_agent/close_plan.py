@@ -3,8 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
-import sys
+import shutil
 from pathlib import Path
 
 
@@ -14,30 +13,26 @@ FAMILY_SCAN = {
     "continuous": "3-1",
 }
 
-CLEANER = Path(".cursor/rules/private/clean_below_floor.py")
+ARM_NAME_RE = re.compile(r"arm=`([^`]+)`")
+EXPERIENCE_ARM_RE = re.compile(r"^## (?!Pain:)(.+)$", re.M)
 
 
 def family_experience_path(root: Path, family: str) -> Path:
     return Path(root) / "dikw" / "wisdom" / f"{family}_tune_experience.md"
 
 
-def stored_best_path(root: Path) -> Path:
-    return Path(root) / "dikw" / "wisdom" / "stored_best.md"
+def best_path(root: Path) -> Path:
+    return Path(root) / "dikw" / "wisdom" / "best.md"
 
 
 def tune_conflicts_path(root: Path) -> Path:
-    """Historic ledger for tuning / pipeline / strategy / proxy disagreements."""
+    """Historic ledger for tuning / pipeline / strategy disagreements."""
     return Path(root) / "tune_conflicts.md"
 
 
 def architecture_audit_path(root: Path) -> Path:
     """Historic ledger for architecture bug fixes. Open findings must be fixed at once."""
     return Path(root) / "architecture_audit.md"
-
-
-def conflicts_path(root: Path) -> Path:
-    """Alias for tune_conflicts_path."""
-    return tune_conflicts_path(root)
 
 
 def load_result_arms(root: Path, scan: str) -> list[dict]:
@@ -58,8 +53,8 @@ def load_result_arms(root: Path, scan: str) -> list[dict]:
     return rows
 
 
-def parse_stored_best_miou(root: Path, family: str) -> float | None:
-    path = stored_best_path(root)
+def parse_best_miou(root: Path, family: str) -> float | None:
+    path = best_path(root)
     if not path.is_file():
         return None
     text = path.read_text()
@@ -71,14 +66,14 @@ def parse_stored_best_miou(root: Path, family: str) -> float | None:
         if lines[0].strip().lower() != family:
             continue
         for line in lines[1:]:
-            if line.startswith("- stored best:"):
+            if line.startswith("- best:"):
                 return float(line.split(":", 1)[1].strip())
     return None
 
 
 def kept_rises(root: Path, family: str) -> list[dict]:
     scan = FAMILY_SCAN[family]
-    best = parse_stored_best_miou(root, family)
+    best = parse_best_miou(root, family)
     rows = load_result_arms(root, scan)
     rises = []
     for row in rows:
@@ -113,19 +108,19 @@ def family_kept_tip(root: Path, family: str) -> tuple[str, float] | None:
     return tip
 
 
-def stored_best_lag_families(root: Path) -> list[dict]:
-    """Families whose stored best is below a kept tip on disk."""
+def best_lag_families(root: Path) -> list[dict]:
+    """Families whose best is below a kept tip on disk."""
     lags: list[dict] = []
     for family in FAMILY_SCAN:
-        stored = parse_stored_best_miou(root, family)
+        best = parse_best_miou(root, family)
         tip = family_kept_tip(root, family)
         if tip is None:
             continue
-        if stored is None or tip[1] > float(stored) + 1e-12:
+        if best is None or tip[1] > float(best) + 1e-12:
             lags.append(
                 {
                     "family": family,
-                    "stored": stored,
+                    "best": best,
                     "tip_arm": tip[0],
                     "tip_miou": tip[1],
                 }
@@ -176,26 +171,80 @@ def save_experience_if_rise(root: Path, family: str) -> Path | None:
     return path
 
 
-def run_cleaner(root: Path, *, dry_run: bool = False) -> dict:
+def write_best(root: Path, *, dry_run: bool = False) -> dict:
+    """Rewrite gain and pain into best.md via prior_agent.development_best."""
+    from prior_agent import development_best as sb
+
+    return sb.record(Path(root).resolve(), dry_run=dry_run)
+
+
+def cited_arm_names(root: Path, family: str) -> set[str]:
+    """Arms named by experience, gain, pain, or the best arm path."""
+    root = Path(root)
+    names: set[str] = {"baseline"}
+    experience = family_experience_path(root, family)
+    if experience.is_file():
+        for match in EXPERIENCE_ARM_RE.finditer(experience.read_text()):
+            title = match.group(1).strip()
+            if title:
+                names.add(title.split("/")[-1])
+    ledger = best_path(root)
+    if ledger.is_file():
+        text = ledger.read_text()
+        sections = re.split(r"^## ", text, flags=re.M)
+        body = ""
+        for section in sections[1:]:
+            if section.splitlines()[0].strip().lower() == family:
+                body = section
+                break
+        for match in ARM_NAME_RE.finditer(body):
+            names.add(match.group(1).split("/")[-1])
+        arm_line = re.search(r"^- arm:\s*`([^`]+)`", body, re.M)
+        if arm_line:
+            names.add(arm_line.group(1).split("/")[-1])
+    return names
+
+
+def delete_search_leftovers(
+    root: Path, family: str, *, dry_run: bool = False
+) -> list[str]:
+    """Delete stage trees not named by experience, gain, or pain.
+
+    Keeps *_result.json so the name stays already-tried. Keeps baseline and
+    every arm cited by experience, gain, pain, or the best arm path.
+    """
     root = Path(root).resolve()
-    script = root / CLEANER
-    if not script.is_file():
-        raise FileNotFoundError(f"cleaner_missing:{script}")
-    command = [sys.executable, str(script)]
-    if dry_run:
-        command.append("--dry-run")
-    proc = subprocess.run(
-        command,
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return {
-        "returncode": proc.returncode,
-        "stdout": proc.stdout,
-        "stderr": proc.stderr,
-    }
+    family = family.strip().lower()
+    if family not in FAMILY_SCAN:
+        raise ValueError(f"unknown_family:{family}")
+    scan = FAMILY_SCAN[family]
+    keep = cited_arm_names(root, family)
+    deleted: list[str] = []
+    tune_roots = sorted((root / "data" / "development" / scan).glob("*/tune"))
+    for tune_root in tune_roots:
+        if not tune_root.is_dir():
+            continue
+        for result in sorted(tune_root.glob("*_result.json")):
+            arm = result.name[: -len("_result.json")]
+            if arm in keep:
+                continue
+            for path in (
+                tune_root / arm,
+                tune_root / "params" / arm,
+                tune_root / f"{arm}_stages.log",
+            ):
+                if not path.exists():
+                    continue
+                rel = str(path.relative_to(root))
+                if dry_run:
+                    deleted.append(rel)
+                    continue
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+                deleted.append(rel)
+    return deleted
 
 
 def _conflict(
@@ -216,7 +265,7 @@ def _conflict(
 
 
 def scan_tune_conflicts(root: Path) -> list[dict]:
-    """Tuning / pipeline / strategy / proxy disagreements. Historic ledger."""
+    """Tuning / pipeline / strategy disagreements. Historic ledger."""
     root = Path(root)
     conflicts: list[dict] = []
     instructions = root / "INSTRUCTIONS.md"
@@ -249,14 +298,14 @@ def scan_tune_conflicts(root: Path) -> list[dict]:
                     ],
                 )
             )
-    stored = root / "dikw/wisdom/stored_best.md"
-    if stored.is_file():
-        text = stored.read_text()
+    ledger = root / "dikw/wisdom/best.md"
+    if ledger.is_file():
+        text = ledger.read_text()
         if "widen only" in text or "tighten outer denoise" in text:
             conflicts.append(
                 _conflict(
-                    "stored_best_radical_as_trim",
-                    "`dikw/wisdom/stored_best.md` describes the radical denoise edits as ordinary trims.",
+                    "best_radical_as_trim",
+                    "`dikw/wisdom/best.md` describes the radical denoise edits as ordinary trims.",
                     ["Record the denoise change that was tried."],
                     [
                         "Those edits are do-not-repeat pain.",
@@ -301,25 +350,25 @@ def scan_architecture_audit(root: Path) -> list[dict]:
     instructions = root / "INSTRUCTIONS.md"
     if instructions.is_file():
         text = instructions.read_text()
-        if "before the next try" in text and "clean_below_floor" in text:
+        if "before the next try" in text and "write_best" in text:
             findings.append(
                 _conflict(
                     "instructions_clean_before_try",
-                    "`INSTRUCTIONS.md` schedules the cleaner before the next try.",
-                    ["Run cleanup so the next try starts clean."],
+                    "`INSTRUCTIONS.md` schedules write_best before the next try.",
+                    ["Record gain and pain so the next try starts clean."],
                     [
-                        "The cleaner must run only at plan end.",
-                        "A before-try clean can delete evidence the plan still needs.",
+                        "write_best runs only at plan end through close_plan.",
+                        "A before-try rewrite can drop evidence the plan still needs.",
                     ],
                 )
             )
-        if "write gain and pain" in text and "cleaner" not in text.lower():
+        if "write gain and pain" in text and "write_best" not in text:
             findings.append(
                 _conflict(
                     "instructions_gain_pain_owner",
-                    "`INSTRUCTIONS.md` says close_plan writes gain and pain directly.",
+                    "`INSTRUCTIONS.md` says close_plan writes gain and pain without naming write_best.",
                     ["Record gain and pain when a plan ends."],
-                    ["The cleaner owns the gain/pain write into stored_best.md."],
+                    ["close_plan.write_best owns the gain/pain write into best.md."],
                 )
             )
     baseline = root / ".cursor/rules/private/baseline.mdc"
@@ -329,57 +378,47 @@ def scan_architecture_audit(root: Path) -> list[dict]:
             findings.append(
                 _conflict(
                     "baseline_clean_before_try",
-                    "`.cursor/rules/private/baseline.mdc` schedules the cleaner before the next try.",
-                    ["Clean below-floor traces before a new try."],
-                    ["The cleaner must run only at plan end."],
+                    "`.cursor/rules/private/baseline.mdc` schedules a close step before the next try.",
+                    ["Run close actions only at plan end."],
+                    ["close_plan runs only at plan end."],
                 )
             )
-    cleaner = root / CLEANER
-    if cleaner.is_file():
-        text = cleaner.read_text()
-        if "before the next try" in text or "Run when a mean IoU strictly above" in text:
-            if "when an improvement plan ends" not in text.split("Usage:", 1)[0]:
-                findings.append(
-                    _conflict(
-                        "cleaner_header_before_try",
-                        "Cleaner header still describes a before-next-try clean.",
-                        ["Tell the operator when to run the cleaner."],
-                        ["The cleaner must run only at plan end."],
-                    )
-                )
+    best_mod = root / "agents" / "prior_agent" / "development_best.py"
+    if best_mod.is_file():
+        text = best_mod.read_text()
         if "highest_kept_tip" not in text:
             findings.append(
                 _conflict(
-                    "continuous_cleaner_skips_kept_tip",
-                    "Cleaner does not discover the highest kept tip for continuous.",
-                    ["Write stored_best from the labelled seed arm."],
+                    "continuous_best_skips_kept_tip",
+                    "prior_agent.development_best does not discover the highest kept tip for continuous.",
+                    ["Write best from the labelled seed arm."],
                     [
-                        "A kept rise above the seed must become the stored best.",
-                        "close_plan must promote that tip when the cleaner misses it.",
+                        "A kept rise above the seed must become the best.",
+                        "close_plan must promote that tip when write_best misses it.",
                     ],
                 )
             )
-    lags = stored_best_lag_families(root)
+    lags = best_lag_families(root)
     if lags:
         parts: list[str] = []
         for row in lags:
-            stored = (
+            best_val = (
                 "none"
-                if row["stored"] is None
-                else f"{float(row['stored']):.3f}"
+                if row["best"] is None
+                else f"{float(row['best']):.3f}"
             )
             parts.append(
-                f"{row['family']} stored={stored} "
+                f"{row['family']} best={best_val} "
                 f"tip={row['tip_miou']:.3f} arm={row['tip_arm']}"
             )
         findings.append(
             _conflict(
-                "stored_best_lags_kept_tip",
-                f"`stored_best.md` lags a kept tip on disk ({'; '.join(parts)}).",
+                "best_lags_kept_tip",
+                f"`best.md` lags a kept tip on disk ({'; '.join(parts)}).",
                 ["Record the parent score after a plan ends."],
                 [
-                    "The highest kept mean IoU on disk is the stored best.",
-                    "A stale stored best opens the next plan on the wrong parent.",
+                    "The highest kept mean IoU on disk is the best.",
+                    "A stale best opens the next plan on the wrong parent.",
                 ],
             )
         )
@@ -422,7 +461,7 @@ def scan_architecture_audit(root: Path) -> list[dict]:
             _conflict(
                 "missing_plan_rules",
                 "`plan_rules.py` is missing.",
-                ["Share stop rules across continuous push, gt_push, and loop."],
+                ["Share stop rules across gt_push families."],
                 ["Without shared rules, plan end and budget reset drift."],
             )
         )
@@ -452,11 +491,6 @@ def scan_architecture_audit(root: Path) -> list[dict]:
                 )
             )
     return findings
-
-
-def scan_conflicts(root: Path) -> list[dict]:
-    """Alias for scan_tune_conflicts."""
-    return scan_tune_conflicts(root)
 
 
 _SECTION_RE = re.compile(r"^##\s+(\S+)\s*$", re.M)
@@ -521,11 +555,6 @@ def load_architecture_audit(root: Path) -> list[dict]:
     return _load_status_ledger(architecture_audit_path(root))
 
 
-def load_conflicts(root: Path) -> list[dict]:
-    """Alias for load_tune_conflicts."""
-    return load_tune_conflicts(root)
-
-
 def merge_conflicts(existing: list[dict], detected: list[dict]) -> list[dict]:
     detected_by_id = {row["id"]: row for row in detected}
     merged: list[dict] = []
@@ -555,7 +584,7 @@ def render_tune_conflicts(conflicts: list[dict]) -> str:
     lines = [
         "# Tune conflicts",
         "",
-        "Tuning, pipeline, strategy, and proxy disagreements.",
+        "Tuning, pipeline, and strategy disagreements.",
         "Read this file by hand. `close_plan` does not fix these.",
         "Historic entries stay. Set status to `solved` when the disagreement is gone.",
         "",
@@ -585,11 +614,6 @@ def render_tune_conflicts(conflicts: list[dict]) -> str:
             lines.append("- (none)")
         lines.append("")
     return "\n".join(lines)
-
-
-def render_conflicts(conflicts: list[dict]) -> str:
-    """Alias for render_tune_conflicts."""
-    return render_tune_conflicts(conflicts)
 
 
 def render_architecture_audit(findings: list[dict]) -> str:
@@ -643,11 +667,6 @@ def write_tune_conflicts(root: Path, conflicts: list[dict]) -> Path | None:
     return path
 
 
-def write_conflicts(root: Path, conflicts: list[dict]) -> Path | None:
-    """Alias for write_tune_conflicts."""
-    return write_tune_conflicts(root, conflicts)
-
-
 def write_architecture_audit(root: Path, findings: list[dict]) -> Path | None:
     """Merge architecture findings. Never delete historic entries.
 
@@ -663,7 +682,7 @@ def write_architecture_audit(root: Path, findings: list[dict]) -> Path | None:
     return path
 
 
-def _replace_family_stored_best_section(
+def _replace_family_best_section(
     text: str,
     family: str,
     *,
@@ -673,7 +692,7 @@ def _replace_family_stored_best_section(
     rationale: str,
     change: str,
 ) -> str:
-    """Promote stored best / arm / gain tip inside one family section."""
+    """Promote best / arm / gain tip inside one family section."""
     pattern = re.compile(
         rf"(^##\s+{re.escape(family)}\s*$)([\s\S]*?)(?=^##\s+|\Z)",
         re.M,
@@ -683,8 +702,8 @@ def _replace_family_stored_best_section(
         return text
     header, body = match.group(1), match.group(2)
     body = re.sub(
-        r"^- stored best:\s*.*$",
-        f"- stored best: {tip_miou:.3f}",
+        r"^- best:\s*.*$",
+        f"- best: {tip_miou:.3f}",
         body,
         count=1,
         flags=re.M,
@@ -724,13 +743,13 @@ def _replace_family_stored_best_section(
     return text[: match.start()] + header + body + text[match.end() :]
 
 
-def promote_stored_best_from_kept(root: Path) -> list[str]:
-    """Safety-net promote: rewrite lagging stored_best sections from kept tips."""
+def promote_best_from_kept(root: Path) -> list[str]:
+    """Safety-net promote: rewrite lagging best sections from kept tips."""
     root = Path(root)
-    lags = stored_best_lag_families(root)
+    lags = best_lag_families(root)
     if not lags:
         return []
-    path = stored_best_path(root)
+    path = best_path(root)
     if not path.is_file():
         return []
     text = path.read_text()
@@ -771,7 +790,7 @@ def promote_stored_best_from_kept(root: Path) -> list[str]:
                 change_parts.append(f"{key}={value}")
         change = "; ".join(change_parts) if change_parts else "kept rise"
         rationale = str((tip_row or {}).get("rationale") or "kept rise").strip()
-        text = _replace_family_stored_best_section(
+        text = _replace_family_best_section(
             text,
             family,
             tip_miou=tip_miou,
@@ -790,13 +809,13 @@ def repair_architecture_findings(root: Path, findings: list[dict]) -> list[str]:
     root = Path(root)
     repaired: list[str] = []
     ids = {row["id"] for row in findings}
-    if "stored_best_lags_kept_tip" in ids:
-        # Prefer the cleaner (full gain/pain). Fall back to a direct promote.
-        run_cleaner(root, dry_run=False)
-        if stored_best_lag_families(root):
-            promote_stored_best_from_kept(root)
-        if not stored_best_lag_families(root):
-            repaired.append("stored_best_lags_kept_tip")
+    if "best_lags_kept_tip" in ids:
+        # Prefer write_best (full gain/pain). Fall back to a direct promote.
+        write_best(root, dry_run=False)
+        if best_lag_families(root):
+            promote_best_from_kept(root)
+        if not best_lag_families(root):
+            repaired.append("best_lags_kept_tip")
     return repaired
 
 
@@ -809,9 +828,10 @@ def close_plan(
     """End an improvement plan.
 
     1. Save kept experience if there is a rise.
-    2. Run the cleaner: write gain/pain into stored_best.md; delete below-floor traces.
-    3. Merge tune_conflicts.md (historic).
-    4. Architecture audit: detect → auto-repair when possible → re-detect → record.
+    2. write_best: rewrite gain and pain into best.md.
+    3. delete_search_leftovers: remove stage trees not named by experience, gain, or pain.
+    4. Merge tune_conflicts.md (historic).
+    5. Architecture audit: detect → auto-repair when possible → re-detect → record.
        Remaining open findings must be fixed at once.
     """
     root = Path(root).resolve()
@@ -819,7 +839,10 @@ def close_plan(
     if family not in FAMILY_SCAN:
         raise ValueError(f"unknown_family:{family}")
     experience = None if dry_run else save_experience_if_rise(root, family)
-    cleaner = run_cleaner(root, dry_run=dry_run)
+    best = write_best(root, dry_run=dry_run)
+    leftovers = [] if dry_run else delete_search_leftovers(root, family, dry_run=False)
+    if dry_run:
+        leftovers = delete_search_leftovers(root, family, dry_run=True)
     tune = scan_tune_conflicts(root)
     architecture_open = scan_architecture_audit(root)
     architecture_repaired: list[str] = []
@@ -837,16 +860,14 @@ def close_plan(
         "scan": FAMILY_SCAN[family],
         "experience": str(experience) if experience else None,
         "kept_rises": [row.get("arm") for row in kept_rises(root, family)],
-        "cleaner": cleaner,
+        "best": best,
+        "leftovers": leftovers,
         "tune_conflicts": tune,
         "tune_conflicts_path": str(tune_file) if tune_file else None,
         "architecture_audit": architecture_open,
         "architecture_audit_path": str(architecture_file) if architecture_file else None,
         "architecture_repaired": architecture_repaired,
         "architecture_ok": not architecture_open,
-        # Aliases for older callers/tests.
-        "conflicts": tune,
-        "conflicts_path": str(tune_file) if tune_file else None,
     }
 
 
@@ -865,7 +886,11 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
         return 2
-    return 0 if summary["cleaner"]["returncode"] == 0 else summary["cleaner"]["returncode"]
+    return (
+        0
+        if summary["best"]["returncode"] == 0
+        else summary["best"]["returncode"]
+    )
 
 
 if __name__ == "__main__":

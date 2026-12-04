@@ -32,13 +32,24 @@ def run_stages(
     if not 1 <= through_stage <= 6:
         raise ValueError("through_stage must be between 1 and 6")
     env = os.environ.copy()
+    # Prefer RSI4TUN_*; copy legacy PROXY4TUN_* only when the new key is absent.
+    for key in (
+        "OUT_ROOT",
+        "INPUT_TXT",
+        "PARAMS_DIR",
+        "TUNNEL_META",
+        "SUBSET",
+    ):
+        new, old = f"RSI4TUN_{key}", f"PROXY4TUN_{key}"
+        if not (env.get(new) or "").strip() and (env.get(old) or "").strip():
+            env[new] = env[old]
     if out_root is not None:
-        env["PROXY4TUN_OUT_ROOT"] = str(Path(out_root).resolve())
+        env["RSI4TUN_OUT_ROOT"] = str(Path(out_root).resolve())
     if input_txt is not None:
-        env["PROXY4TUN_INPUT_TXT"] = str(Path(input_txt).resolve())
-    env.setdefault("PROXY4TUN_PARAMS_DIR", str(REPO_ROOT / "configs" / "families" / FAMILY))
-    env.setdefault("PROXY4TUN_TUNNEL_META", str(REPO_ROOT / "configs" / "meta" / "tunnel_meta.json"))
-    env.setdefault("PROXY4TUN_SUBSET", tunnel_id if tunnel_id != "baseline" else FAMILY)
+        env["RSI4TUN_INPUT_TXT"] = str(Path(input_txt).resolve())
+    env.setdefault("RSI4TUN_PARAMS_DIR", str(REPO_ROOT / "configs" / "families" / FAMILY))
+    env.setdefault("RSI4TUN_TUNNEL_META", str(REPO_ROOT / "configs" / "meta" / "tunnel_meta.json"))
+    env.setdefault("RSI4TUN_SUBSET", tunnel_id if tunnel_id != "baseline" else FAMILY)
     env["PYTHONPATH"] = os.pathsep.join(
         [
             str(CASE_ROOT),
@@ -56,7 +67,7 @@ def run_stages(
             env=env,
             check=True,
         )
-    root = Path(env.get("PROXY4TUN_OUT_ROOT", CASE_ROOT / "data"))
+    root = Path(env.get("RSI4TUN_OUT_ROOT") or env.get("PROXY4TUN_OUT_ROOT") or (CASE_ROOT / "data"))
     return root / tunnel_id
 
 

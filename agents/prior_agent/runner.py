@@ -332,7 +332,13 @@ def lining_guard(classes: dict, baseline_classes: dict, margin: float = 0.02) ->
     return (len(fails) == 0), fails
 
 
-def _case_root(root: Path, subset_id: str) -> Path:
+def case_root_for_family(root: Path, family: str) -> Path:
+    return Path(root) / "sam4tun" / family
+
+
+def _case_root(root: Path, subset_id: str, family: str | None = None) -> Path:
+    if family:
+        return case_root_for_family(root, family)
     case = "sample" if subset_id == "sample" else "staggered"
     return root / "sam4tun" / case
 
@@ -348,20 +354,24 @@ def _pipeline_env(
     params_dir: Path,
     scan_path: Path,
     subset_id: str,
+    *,
+    family: str | None = None,
 ) -> dict:
-    case_root = _case_root(root, subset_id)
+    case_root = _case_root(root, subset_id, family)
     env = os.environ.copy()
+    for key in list(env):
+        if key.startswith("PROXY4TUN_"):
+            del env[key]
     env["MPLBACKEND"] = "Agg"
-    env["PROXY4TUN_OUT_ROOT"] = str(tune_root)
-    env["PROXY4TUN_INPUT_TXT"] = str(scan_path)
-    env["PROXY4TUN_PARAMS_DIR"] = str(params_dir)
-    env["PROXY4TUN_TUNNEL_META"] = str(root / "configs/meta/tunnel_meta.json")
-    env["PROXY4TUN_SUBSET"] = subset_id
+    env["RSI4TUN_OUT_ROOT"] = str(tune_root)
+    env["RSI4TUN_INPUT_TXT"] = str(scan_path)
+    env["RSI4TUN_PARAMS_DIR"] = str(params_dir)
+    env["RSI4TUN_TUNNEL_META"] = str(root / "configs/meta/tunnel_meta.json")
+    env["RSI4TUN_SUBSET"] = subset_id
     env["PYTHONPATH"] = os.pathsep.join(
         [
             str(case_root),
             str(root / "sam4tun/segment-anything"),
-            str(root / "src"),
             env.get("PYTHONPATH", ""),
         ]
     )
@@ -377,9 +387,13 @@ def _run_stage_scripts(
     subset_id: str,
     start_stage: int,
     end_stage: int = 6,
+    *,
+    family: str | None = None,
 ) -> Path:
-    case_root = _case_root(root, subset_id)
-    env = _pipeline_env(root, tune_root, params_dir, scan_path, subset_id)
+    case_root = _case_root(root, subset_id, family)
+    env = _pipeline_env(
+        root, tune_root, params_dir, scan_path, subset_id, family=family
+    )
     exe = _python(root)
     stage_log = tune_root / f"{arm_name}_stages.log"
     with stage_log.open("ab") as log_fp:
@@ -408,13 +422,17 @@ def run_full_pipeline(
     params_dir: Path,
     scan_path: Path,
     subset_id: str,
+    *,
+    family: str | None = None,
 ) -> Path:
     dest = tune_root / arm_name
     if dest.exists():
         shutil.rmtree(dest)
     tune_root.mkdir(parents=True, exist_ok=True)
-    env = _pipeline_env(root, tune_root, params_dir, scan_path, subset_id)
-    case_root = _case_root(root, subset_id)
+    env = _pipeline_env(
+        root, tune_root, params_dir, scan_path, subset_id, family=family
+    )
+    case_root = _case_root(root, subset_id, family)
     exe = _python(root)
     stage_log = tune_root / f"{arm_name}_stages.log"
     command = [
@@ -462,8 +480,10 @@ def replay_pipeline(
     scan_path: Path,
     subset_id: str,
     start_stage: int,
+    *,
+    family: str | None = None,
 ) -> Path:
-    if not 2 <= start_stage <= 5:
+    if not 2 <= start_stage <= 6:
         raise ValueError(f"replay_start_invalid:{start_stage}")
     source_dir = tune_root / source_arm
     if not source_dir.is_dir():
@@ -484,4 +504,5 @@ def replay_pipeline(
         subset_id,
         start_stage,
         6,
+        family=family,
     )

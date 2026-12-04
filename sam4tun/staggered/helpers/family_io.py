@@ -16,7 +16,7 @@ CASE_DEFAULTS = {'unfolding': {}, 'denoising': {}, 'enhancing': {}, 'detecting':
 def _resolve_params_root(params_dir: str | None = None) -> str:
     if params_dir:
         return os.path.abspath(params_dir)
-    env = (os.environ.get("PROXY4TUN_PARAMS_DIR") or "").strip()
+    env = (os.environ.get("RSI4TUN_PARAMS_DIR") or os.environ.get("PROXY4TUN_PARAMS_DIR") or "").strip()
     if env:
         return os.path.abspath(env)
     return str(_REPO_ROOT / "configs" / "families" / "staggered")

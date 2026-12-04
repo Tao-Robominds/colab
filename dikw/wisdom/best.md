@@ -1,7 +1,7 @@
-# Stored best
+# Best
 
 Open this file before a run. One section per family.
-The stored best is the parent. A stored best never falls.
+The best is the parent. A best never falls.
 
 ## staggered
 
@@ -9,7 +9,7 @@ The stored best is the parent. A stored best never falls.
 - case: staggered
 - pack: `configs/families/staggered`
 - floor: 0.784
-- stored best: 0.922
+- best: 0.922
 - arm: `data/development/1-1/gemini-3.5-flash/tune/replay_angle_7p55_on_best_dark_m1380`
 
 ### Gain
@@ -27,7 +27,7 @@ The stored best is the parent. A stored best never falls.
 - case: complex
 - pack: `configs/families/complex`
 - floor: 0.818
-- stored best: 0.869
+- best: 0.869
 - arm: `data/development/5-1/grok/tune/replay_proud_r010_6mm_on_parent_band_3p72_3p85`
 
 ### Gain
@@ -45,16 +45,19 @@ The stored best is the parent. A stored best never falls.
 - case: continuous
 - pack: `configs/families/continuous`
 - floor: 0.850
-- stored best: 0.872
-- arm: `data/development/3-1/grok/tune/replay_template_scale_1p02_on_best`
+- best: 0.880
+- arm: `data/development/3-1/grok/tune/replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
 
 ### Gain
 
 - 0.850 -> 0.861 | mirror_k_geometry=False | K FN is mostly Background on ring 1 / theta [8.5,10); try opposite mirror. | arm=`replay_mirror_off_from_baseline`
 - 0.861 -> 0.872 | template_scale=1.02 | Grow K/AB templates; residual K/B1 FN is Background. | arm=`replay_template_scale_1p02_on_best`
+- 0.872 -> 0.874 | K_height=840.0 | K height micro-step above 823.8 for residual K FN. | arm=`replay_k_height_840_on_replay_template_scale_1p02_on_best`
+- 0.874 -> 0.879 | K_height=860.0 | K height step above 840 on the current parent. | arm=`replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
+- 0.879 -> 0.880 | crop_taper_mm=800 | Increase crop taper on the current parent. | arm=`replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
 
 ### Pain
 
-- mask_theta_low 1.55->1.20 | 0.850 -> 0.642 | do not move the theta gate this far on a working 0.850 pack
-- mask_r_high 3.00->2.97 | 0.850 -> 0.209 | do not move mask_r_* on a working 0.850 pack; it also resets the SAM depth scale
-- mask_r_low 2.85->2.82 | 0.850 -> 0.239 | do not move mask_r_* on a working 0.850 pack; it also resets the SAM depth scale
+- mask_theta_low 1.55->1.20 | 0.850 -> 0.642 | do not move the theta gate this far on a working 0.850 pack | arm=`full_theta_low_1p20_from_baseline`
+- mask_r_high 3.00->2.97 | 0.850 -> 0.209 | do not move mask_r_* on a working 0.850 pack; it also resets the SAM depth scale | arm=`full_band_2p85_2p97_from_baseline`
+- mask_r_low 2.85->2.82 | 0.850 -> 0.239 | do not move mask_r_* on a working 0.850 pack; it also resets the SAM depth scale | arm=`full_band_2p82_3p00_from_baseline`

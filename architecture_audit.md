@@ -40,7 +40,7 @@ Remaining open findings must be fixed at once, then re-run `close_plan`.
 
 ### What it is trying to do
 
-- Share stop rules across continuous push, gt_push, and loop.
+- Share stop rules across gt_push families.
 
 ### Where it stops making sense
 
@@ -70,12 +70,12 @@ Remaining open findings must be fixed at once, then re-run `close_plan`.
 
 ### Where it stops making sense
 
-- The cleaner owns the gain/pain write into stored_best.md.
+- `write_stored_best` owns the gain/pain write into stored_best.md.
 
 ## continuous_cleaner_skips_kept_tip
 
 - status: solved
-- inconsistency: Cleaner did not discover the highest kept tip for continuous.
+- inconsistency: The stored-best writer did not discover the highest kept tip for continuous.
 
 ### What it is trying to do
 
@@ -84,7 +84,7 @@ Remaining open findings must be fixed at once, then re-run `close_plan`.
 ### Where it stops making sense
 
 - A kept rise above the seed must become the stored best.
-- close_plan must promote that tip when the cleaner misses it.
+- close_plan must promote that tip when `write_stored_best` misses it.
 
 ## stored_best_lags_kept_tip
 

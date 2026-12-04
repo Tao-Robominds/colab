@@ -3,6 +3,7 @@
                      
 import sys
 import os
+import json
 import matplotlib
 matplotlib.use("Agg")
 
@@ -923,5 +924,20 @@ save_state(paths["state"], {
     "ring_count": ring_count,
     "resolution": 0.005,
 })
+_x_fit = ransac_x.predict(t_poly)
+_y_fit = ransac_y.predict(t_poly)
+_z_fit = ransac_z.predict(t_poly)
+_fitted = np.column_stack([_x_fit, _y_fit, _z_fit])
+_pq_fit = float(np.mean(np.linalg.norm(cps_arr - _fitted, axis=1)))
+_axis_xy = np.asarray(center2[:2] - center1[:2], dtype=float)
+_na = float(np.linalg.norm(_axis_xy))
+_nd = float(np.linalg.norm(drive_xy))
+_pq_orient = float(abs(np.dot(_axis_xy / _na, drive_xy / _nd))) if _na > 0 and _nd > 0 else 0.0
+_unfold_metrics = {"pq_fit": _pq_fit, "pq_orient": _pq_orient}
+_unfold_path = os.path.join(os.path.dirname(paths["state"]), "unfolding_metrics.json")
+with open(_unfold_path, "w") as _uf:
+    json.dump(_unfold_metrics, _uf, indent=2)
+    _uf.write("\n")
+print(f"Unfolding metrics -> {_unfold_path}")
 print(f"Upfolding complete -> {paths['unwrapped_csv']}")
 

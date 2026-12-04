@@ -726,5 +726,8 @@ with open(paths["results_pkl"], "rb") as file:
 
 updated_df.to_csv(paths["final_csv"], index=False)
 df_pred.to_csv(paths["only_label"], index=False)
+_label_path = os.path.join(os.path.dirname(paths["state"]), "label_map.npy")
+np.save(_label_path, np.asarray(result_image, dtype=np.int32))
+print(f"Label map -> {_label_path}")
 print(f"SAM complete -> {paths['only_label']}")
 

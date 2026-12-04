@@ -28,10 +28,10 @@ def _default_meta_path() -> str:
 
 
 def load_design_blueprint(subset_id: str | None = None) -> dict:
-    meta_path = (os.environ.get("PROXY4TUN_TUNNEL_META") or "").strip() or _default_meta_path()
-    subset = (os.environ.get("PROXY4TUN_SUBSET") or "").strip() or (subset_id or "")
+    meta_path = (os.environ.get("RSI4TUN_TUNNEL_META") or os.environ.get("PROXY4TUN_TUNNEL_META") or "").strip() or _default_meta_path()
+    subset = (os.environ.get("RSI4TUN_SUBSET") or os.environ.get("PROXY4TUN_SUBSET") or "").strip() or (subset_id or "")
     if not subset:
-        raise SystemExit("PROXY4TUN_SUBSET or subset_id is required for the design blueprint")
+        raise SystemExit("RSI4TUN_SUBSET or subset_id is required for the design blueprint")
     with open(meta_path, "r", encoding="utf-8") as handle:
         meta = json.load(handle)
     entry = meta.get(subset)

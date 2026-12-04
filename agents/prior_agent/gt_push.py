@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -11,17 +8,34 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from prior_agent.deploy import _delete_from_stage, _pipeline_env, _python, case_root_for_family
 from prior_agent.runner import (
-    STAGE_OUTPUTS,
+    _run_stage_scripts,
     clone_params,
     filter_overrides,
     model_slug,
     parse_performance,
-    relay_output,
+    replay_pipeline,
+    run_full_pipeline,
     spill_count,
     start_stage_from_overrides,
 )
+
+FAMILY_TUNNEL = {
+    "continuous": "3-1",
+    "complex": "5-1",
+}
+FAMILY_SEED = {
+    "continuous": {"arm": "baseline_continuous_pack", "miou": 0.850},
+    "complex": {
+        "arm": "replay_proud_r010_6mm_on_parent_band_3p72_3p85",
+        "miou": 0.869,
+    },
+}
+CONTINUOUS_BANNED = {
+    "full_theta_low_1p20_from_baseline",
+    "full_band_2p85_2p97_from_baseline",
+    "full_band_2p82_3p00_from_baseline",
+}
 
 CLASS_NAMES_6 = {
     0: "Background",
@@ -53,7 +67,6 @@ FAMILY_CLASS_NAMES = {
 
 THETA_BAND = 0.5
 PARENT_ARM = "parent_band_3p72_3p85"
-DEPLOY_PARENT = "complex_band_3p72_3p85_from_best_3p75_3p85"
 
 
 def class_names_for_family(family: str) -> dict[int, str]:
@@ -181,159 +194,6 @@ def diagnose_arm(
     }
 
 
-def run_complex_stages_gt(
-    root: Path,
-    tune_root: Path,
-    arm_name: str,
-    params_dir: Path,
-    scan_path: Path,
-    subset_id: str,
-    *,
-    family: str = "complex",
-    through_stage: int = 6,
-    start_stage: int = 1,
-) -> Path:
-    if not 1 <= start_stage <= through_stage <= 6:
-        raise ValueError(f"stage_range_invalid:{start_stage}:{through_stage}")
-    root = Path(root)
-    tune_root = Path(tune_root)
-    dest = tune_root / arm_name
-    case_root = case_root_for_family(root, family)
-    env = _pipeline_env(root, tune_root, params_dir, scan_path, subset_id, family)
-    exe = _python(root)
-    stage_log = tune_root / f"{arm_name}_stages.log"
-
-    if start_stage == 1:
-        if dest.exists():
-            shutil.rmtree(dest)
-        command = [
-            exe,
-            "-u",
-            str(case_root / "run_stages.py"),
-            arm_name,
-            "--through-stage",
-            str(through_stage),
-            "--out-root",
-            str(tune_root),
-            "--input",
-            str(scan_path),
-        ]
-        proc = subprocess.Popen(
-            command,
-            cwd=str(root),
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-        )
-        assert proc.stdout is not None
-        with stage_log.open("wb") as log_fp:
-            relay_output(proc.stdout, log_fp)
-        code = proc.wait()
-        if code != 0:
-            raise subprocess.CalledProcessError(code, command)
-        return dest
-
-    scripts = {
-        1: "1_unfolding.py",
-        2: "2_denoising.py",
-        3: "3_enhancing.py",
-        4: "4_detection.py",
-        5: "5_sam.py",
-        6: "6_evaluation.py",
-    }
-    mode = "ab" if stage_log.exists() else "wb"
-    with stage_log.open(mode) as log_fp:
-        for stage in range(start_stage, through_stage + 1):
-            script = case_root / scripts[stage]
-            command = [exe, "-u", str(script), arm_name]
-            proc = subprocess.Popen(
-                command,
-                cwd=str(root),
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-            )
-            assert proc.stdout is not None
-            relay_output(proc.stdout, log_fp)
-            code = proc.wait()
-            if code != 0:
-                raise subprocess.CalledProcessError(code, command)
-    return dest
-
-
-def seed_parent_from_deployment(
-    root: Path,
-    *,
-    tunnel_id: str = "5-1",
-    model_id: str = "grok",
-    deploy_arm: str = DEPLOY_PARENT,
-    parent_arm: str = PARENT_ARM,
-) -> dict:
-    root = Path(root)
-    slug = model_slug(model_id)
-    deploy_tune = root / "data/deployment" / tunnel_id / slug / "tune"
-    src = deploy_tune / deploy_arm
-    src_params = deploy_tune / "params" / deploy_arm
-    if not src.is_dir():
-        raise FileNotFoundError(f"deploy_parent_missing:{src}")
-    if not src_params.is_dir():
-        raise FileNotFoundError(f"deploy_params_missing:{src_params}")
-
-    tune_root = root / "data/development" / tunnel_id / slug / "tune"
-    tune_root.mkdir(parents=True, exist_ok=True)
-    dest = tune_root / parent_arm
-    dest_params = tune_root / "params" / parent_arm
-    if dest.exists():
-        shutil.rmtree(dest)
-    if dest_params.exists():
-        shutil.rmtree(dest_params)
-    shutil.copytree(src, dest)
-    shutil.copytree(src_params, dest_params)
-
-    scan_path = root / "data/scans" / f"{tunnel_id}.txt"
-    perf = dest / "evaluation" / "performance.md"
-    if not perf.is_file():
-        run_complex_stages_gt(
-            root,
-            tune_root,
-            parent_arm,
-            dest_params,
-            scan_path,
-            tunnel_id,
-            through_stage=6,
-            start_stage=6,
-        )
-    metrics = parse_performance(perf if perf.is_file() else dest / "evaluation" / "performance.md")
-    spill = spill_count(dest, scan_path) if (dest / "only_label.csv").is_file() else 0
-    diagnosis = diagnose_arm(dest, scan_path, family="complex")
-    (tune_root / "DIAGNOSIS.md").write_text(
-        _diagnosis_markdown(diagnosis, parent_arm, tunnel_id)
-    )
-    entry = {
-        "arm": parent_arm,
-        "model": slug,
-        "action": "seed",
-        "parent": None,
-        "overrides": {
-            "parameters_denoising.json": {"mask_r_low": 3.72, "mask_r_high": 3.85}
-        },
-        "mIoU": metrics["mIoU"],
-        "parent_miou": None,
-        "classes": metrics.get("classes") or {},
-        "spill": spill,
-        "kept": True,
-        "family": "complex",
-        "rationale": (
-            "Seeded from deployment arm that beat the labelled baseline under "
-            "post-hoc GT. Denoise band 3.72-3.85 is the only change from the "
-            "complex pack."
-        ),
-        "diagnosis": diagnosis["weakest"],
-    }
-    (tune_root / f"{parent_arm}_result.json").write_text(json.dumps(entry, indent=2) + "\n")
-    return entry
-
-
 def _diagnosis_markdown(diagnosis: dict, arm: str, tunnel_id: str) -> str:
     w = diagnosis["weakest"]
     schema = diagnosis.get("schema") or schema_label(CLASS_NAMES_7)
@@ -400,7 +260,7 @@ def run_gt_arm(
         params_dir = clone_params(
             base, tune_root / "params" / name, overrides, family=family
         )
-        run_dir = run_complex_stages_gt(
+        run_dir = run_full_pipeline(
             root,
             tune_root,
             name,
@@ -408,15 +268,10 @@ def run_gt_arm(
             scan_path,
             tunnel_id,
             family=family,
-            through_stage=6,
-            start_stage=1,
         )
     elif action == "replay":
         if not source_arm:
             raise ValueError("replay_requires_source_arm")
-        source_dir = tune_root / source_arm
-        if not source_dir.is_dir():
-            raise FileNotFoundError(f"replay_source_missing:{source_arm}")
         start_stage = start_stage_from_overrides(overrides, family=family)
         if start_stage == 1:
             raise ValueError("unfolding_requires_full_run")
@@ -425,31 +280,16 @@ def run_gt_arm(
         params_dir = clone_params(
             base, tune_root / "params" / name, overrides, family=family
         )
-        dest = tune_root / name
-        if dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(source_dir, dest)
-        # Drop evaluation so stage 6 rewrites it; also drop from start_stage.
-        _delete_from_stage(dest, start_stage)
-        eval_dir = dest / "evaluation"
-        if eval_dir.exists():
-            shutil.rmtree(eval_dir)
-        for name_out in STAGE_OUTPUTS.get(6, ()):
-            path = dest / name_out
-            if path.is_dir():
-                shutil.rmtree(path)
-            elif path.is_file():
-                path.unlink()
-        run_dir = run_complex_stages_gt(
+        run_dir = replay_pipeline(
             root,
             tune_root,
             name,
+            source_arm,
             params_dir,
             scan_path,
             tunnel_id,
+            start_stage,
             family=family,
-            through_stage=6,
-            start_stage=start_stage,
         )
     else:
         raise ValueError(f"unsupported_action:{action}")
@@ -487,294 +327,474 @@ def load_gt_arms(root: Path, tunnel_id: str, model_id: str) -> list[dict]:
             continue
         if not entry.get("arm"):
             entry["arm"] = path.name[: -len("_result.json")]
+        entry["_mtime"] = path.stat().st_mtime
         rows.append(entry)
     rows.sort(key=lambda row: (-float(row.get("mIoU") or 0.0), str(row.get("arm") or "")))
     return rows
 
 
+# Experience-closed on the 0.869 proud pack. Do not reopen.
+COMPLEX_CLOSED_MECHANISMS = frozenset(
+    {
+        "mirror",
+        "angle",
+        "ring_shift",
+        "proud_radius",
+        "proud_residual",
+        "dark",
+        "angle_on_proud",
+        "band_inner",
+        "band_outer",
+        "band_inner_on_proud",
+        "band_outer_on_proud",
+    }
+)
+
+
+def _slug(parent_arm: str) -> str:
+    return parent_arm.replace("/", "_")
+
+
+def propose_tries(
+    family: str, parent_arm: str, done: set[str]
+) -> list[dict]:
+    """Residual knobs for one family. Skip banned and experience-closed names."""
+    tag = _slug(parent_arm)
+    if family == "continuous":
+        specs = [
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_1p04_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 1.04}},
+                "rationale": "Grow templates further; residual K/A2 FN is Background.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_1p06_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 1.06}},
+                "rationale": "Grow templates one more step after 1.04.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_810_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 810.0}},
+                "rationale": "K height micro-step below 823.8 for residual K FN.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_840_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 840.0}},
+                "rationale": "K height micro-step above 823.8 for residual K FN.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_600_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 600}},
+                "rationale": "Reduce crop taper on the current parent.",
+                "mechanism": "crop_taper",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_800_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 800}},
+                "rationale": "Increase crop taper on the current parent.",
+                "mechanism": "crop_taper",
+            },
+            {
+                "action": "full_run",
+                "name": f"full_theta_low_1p45_on_{tag}",
+                "overrides": {"parameters_denoising.json": {"mask_theta_low": 1.45}},
+                "rationale": "Mild theta_low open for A2 FN in [1.0, 1.5).",
+                "mechanism": "theta_low",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_ab_height_3280_on_{tag}",
+                "overrides": {"parameters_sam.json": {"AB_height": 3280.0}},
+                "rationale": "AB height step below 3346.8.",
+                "mechanism": "ab_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_ab_height_3410_on_{tag}",
+                "overrides": {"parameters_sam.json": {"AB_height": 3410.0}},
+                "rationale": "AB height step above 3346.8.",
+                "mechanism": "ab_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_1p00_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 1.00}},
+                "rationale": "Reset templates to 1.00 on the current parent.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_1p08_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 1.08}},
+                "rationale": "Grow templates past 1.06 on the current parent.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_820_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 820.0}},
+                "rationale": "K height step between 810 and 840.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_860_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 860.0}},
+                "rationale": "K height step above 840 on the current parent.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_segwidth_1150_on_{tag}",
+                "overrides": {"parameters_sam.json": {"segment_width": 1150}},
+                "rationale": "Narrow segment width one step from 1200.",
+                "mechanism": "segment_width",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_segwidth_1250_on_{tag}",
+                "overrides": {"parameters_sam.json": {"segment_width": 1250}},
+                "rationale": "Widen segment width one step from 1200.",
+                "mechanism": "segment_width",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_angle_6p00_on_{tag}",
+                "overrides": {"parameters_sam.json": {"angle": 6.00}},
+                "rationale": "Angle step below 6.12 on the current parent.",
+                "mechanism": "angle",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_angle_6p24_on_{tag}",
+                "overrides": {"parameters_sam.json": {"angle": 6.24}},
+                "rationale": "Angle step above 6.12 on the current parent.",
+                "mechanism": "angle",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_500_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 500}},
+                "rationale": "Reduce crop taper below 600 on the current parent.",
+                "mechanism": "crop_taper",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_1000_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 1000}},
+                "rationale": "Increase crop taper above 800 on the current parent.",
+                "mechanism": "crop_taper",
+            },
+        ]
+        return [
+            spec
+            for spec in specs
+            if spec["name"] not in done and spec["name"] not in CONTINUOUS_BANNED
+        ]
+
+    if family == "complex":
+        specs = [
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_1p02_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 1.02}},
+                "rationale": "Grow K/A templates; residual K FN is the bottleneck.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_0p98_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 0.98}},
+                "rationale": "Shrink templates one step the other side of 1.0.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_1200_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 1200.0}},
+                "rationale": "K height step below 1226.97 for residual K FN.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_1255_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 1255.0}},
+                "rationale": "K height step above 1226.97 for residual K FN.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_segwidth_1750_on_{tag}",
+                "overrides": {"parameters_sam.json": {"segment_width": 1750}},
+                "rationale": "Narrow segment width one step from 1800.",
+                "mechanism": "segment_width",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_segwidth_1850_on_{tag}",
+                "overrides": {"parameters_sam.json": {"segment_width": 1850}},
+                "rationale": "Widen segment width one step from 1800.",
+                "mechanism": "segment_width",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_900_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 900}},
+                "rationale": "Reduce crop taper one step from 1000.",
+                "mechanism": "crop_taper",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_1100_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 1100}},
+                "rationale": "Increase crop taper one step from 1000.",
+                "mechanism": "crop_taper",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_ab_height_3650_on_{tag}",
+                "overrides": {"parameters_sam.json": {"AB_height": 3650.0}},
+                "rationale": "AB height step below 3726.88.",
+                "mechanism": "ab_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_ab_height_3800_on_{tag}",
+                "overrides": {"parameters_sam.json": {"AB_height": 3800.0}},
+                "rationale": "AB height step above 3726.88.",
+                "mechanism": "ab_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_1p04_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 1.04}},
+                "rationale": "Grow templates past 1.02 on the current parent.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_template_scale_0p96_on_{tag}",
+                "overrides": {"parameters_sam.json": {"template_scale": 0.96}},
+                "rationale": "Shrink templates past 0.98 on the current parent.",
+                "mechanism": "template_scale",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_1180_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 1180.0}},
+                "rationale": "K height step below 1200 on the current parent.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_k_height_1280_on_{tag}",
+                "overrides": {"parameters_sam.json": {"K_height": 1280.0}},
+                "rationale": "K height step above 1255 on the current parent.",
+                "mechanism": "k_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_segwidth_1700_on_{tag}",
+                "overrides": {"parameters_sam.json": {"segment_width": 1700}},
+                "rationale": "Narrow segment width past 1750.",
+                "mechanism": "segment_width",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_segwidth_1900_on_{tag}",
+                "overrides": {"parameters_sam.json": {"segment_width": 1900}},
+                "rationale": "Widen segment width past 1850.",
+                "mechanism": "segment_width",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_800_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 800}},
+                "rationale": "Reduce crop taper past 900.",
+                "mechanism": "crop_taper",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_crop_taper_1200_on_{tag}",
+                "overrides": {"parameters_sam.json": {"crop_taper_mm": 1200}},
+                "rationale": "Increase crop taper past 1100.",
+                "mechanism": "crop_taper",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_ab_height_3550_on_{tag}",
+                "overrides": {"parameters_sam.json": {"AB_height": 3550.0}},
+                "rationale": "AB height step below 3650.",
+                "mechanism": "ab_height",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_ab_height_3900_on_{tag}",
+                "overrides": {"parameters_sam.json": {"AB_height": 3900.0}},
+                "rationale": "AB height step above 3800.",
+                "mechanism": "ab_height",
+            },
+        ]
+        return [
+            spec
+            for spec in specs
+            if spec["name"] not in done
+            and spec["mechanism"] not in COMPLEX_CLOSED_MECHANISMS
+        ]
+
+    raise ValueError(f"no_residual_queue:{family}")
+
+
 def proposed_tries(parent_arm: str = PARENT_ARM) -> list[dict]:
-    """One-knob sequence from the K vs B1/B2 diagnosis on the 0.838 parent."""
-    return [
-        {
-            "action": "replay",
-            "name": "replay_mirror_k_on_parent_band_3p72_3p85",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"mirror_k_geometry": True}},
-            "rationale": "K FN is mostly B1/B2; try mirror alone.",
-            "mechanism": "mirror",
-        },
-        {
-            "action": "replay",
-            "name": "replay_angle_9p7_on_parent_band_3p72_3p85",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"angle": 9.7}},
-            "rationale": "Angle micro-step around complex default 9.8.",
-            "mechanism": "angle",
-        },
-        {
-            "action": "replay",
-            "name": "replay_angle_9p9_on_parent_band_3p72_3p85",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"angle": 9.9}},
-            "rationale": "Angle micro-step the other side of 9.8.",
-            "mechanism": "angle",
-        },
-        {
-            "action": "full_run",
-            "name": "full_band_3p70_3p85_from_parent",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_denoising.json": {"mask_r_low": 3.70}},
-            "rationale": "Widen inner denoise edge only.",
-            "mechanism": "band_inner",
-        },
-        {
-            "action": "full_run",
-            "name": "full_band_3p74_3p85_from_parent",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_denoising.json": {"mask_r_low": 3.74}},
-            "rationale": "Tighten inner denoise edge only.",
-            "mechanism": "band_inner",
-        },
-        {
-            "action": "full_run",
-            "name": "full_band_3p72_3p87_from_parent",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_denoising.json": {"mask_r_high": 3.87}},
-            "rationale": "Widen outer denoise edge only.",
-            "mechanism": "band_outer",
-        },
-        {
-            "action": "full_run",
-            "name": "full_band_3p72_3p83_from_parent",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_denoising.json": {"mask_r_high": 3.83}},
-            "rationale": "Tighten outer denoise edge only.",
-            "mechanism": "band_outer",
-        },
-        {
-            "action": "replay",
-            "name": "replay_proud_r010_6mm_on_parent_band_3p72_3p85",
-            "source_arm": parent_arm,
-            "overrides": {
-                "parameters_sam.json": {
-                    "proud_radius_m": 0.10,
-                    "proud_residual_mm": 6.0,
-                }
-            },
-            "rationale": "Proud cut alone on the kept denoise band.",
-            "mechanism": "proud",
-        },
-        {
-            "action": "replay",
-            "name": "replay_ring4_shift_plus1_on_parent_band_3p72_3p85",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"ring_label_shifts": {"4": 1}}},
-            "rationale": "Ring 4 holds the largest K FN count; one-ring shift.",
-            "mechanism": "ring_shift",
-        },
-        {
-            "action": "replay",
-            "name": "replay_ring4_shift_minus1_on_parent_band_3p72_3p85",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"ring_label_shifts": {"4": -1}}},
-            "rationale": "Opposite ring-4 shift.",
-            "mechanism": "ring_shift",
-        },
-        {
-            "action": "replay",
-            "name": "replay_proud_r008_6mm_on_best",
-            "source_arm": parent_arm,
-            "overrides": {
-                "parameters_sam.json": {
-                    "proud_radius_m": 0.08,
-                    "proud_residual_mm": 6.0,
-                }
-            },
-            "rationale": "Proud radius micro-step after the kept 0.10 m cut.",
-            "mechanism": "proud_radius",
-        },
-        {
-            "action": "replay",
-            "name": "replay_proud_r010_5mm_on_best",
-            "source_arm": parent_arm,
-            "overrides": {
-                "parameters_sam.json": {
-                    "proud_radius_m": 0.10,
-                    "proud_residual_mm": 5.0,
-                }
-            },
-            "rationale": "Proud residual micro-step after the kept 6 mm cut.",
-            "mechanism": "proud_residual",
-        },
-        {
-            "action": "replay",
-            "name": "replay_proud_r010_7mm_on_best",
-            "source_arm": parent_arm,
-            "overrides": {
-                "parameters_sam.json": {
-                    "proud_radius_m": 0.10,
-                    "proud_residual_mm": 7.0,
-                }
-            },
-            "rationale": "Proud residual the other side of 6 mm.",
-            "mechanism": "proud_residual",
-        },
-        {
-            "action": "replay",
-            "name": "replay_dark_m1300_on_best_proud",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"dark_lining_below": -1300}},
-            "rationale": "Dark cut near K->BG intensity band on the kept proud pack.",
-            "mechanism": "dark",
-        },
-        {
-            "action": "replay",
-            "name": "replay_angle_9p7_on_best_proud",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"angle": 9.7}},
-            "rationale": "Re-open angle on the kept proud pack.",
-            "mechanism": "angle_on_proud",
-        },
-        {
-            "action": "replay",
-            "name": "replay_angle_9p9_on_best_proud",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_sam.json": {"angle": 9.9}},
-            "rationale": "Angle other side on the kept proud pack.",
-            "mechanism": "angle_on_proud",
-        },
-        {
-            "action": "full_run",
-            "name": "full_band_3p74_3p85_on_best_proud",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_denoising.json": {"mask_r_low": 3.74}},
-            "rationale": "Inner band edge on the kept proud pack.",
-            "mechanism": "band_inner_on_proud",
-        },
-        {
-            "action": "full_run",
-            "name": "full_band_3p72_3p83_on_best_proud",
-            "source_arm": parent_arm,
-            "overrides": {"parameters_denoising.json": {"mask_r_high": 3.83}},
-            "rationale": "Outer band edge on the kept proud pack.",
-            "mechanism": "band_outer_on_proud",
-        },
-    ]
+    """Compatibility wrapper for complex residual tries."""
+    return propose_tries("complex", parent_arm, set())
+
+
+def resume_state(
+    root: Path,
+    *,
+    family: str,
+    model_id: str = "grok",
+    fresh: bool = False,
+) -> tuple[str, float, int, set[str], list[dict]]:
+    tunnel_id = FAMILY_TUNNEL[family]
+    rows = load_gt_arms(root, tunnel_id, model_id)
+    done = {str(row["arm"]) for row in rows}
+    kept = [row for row in rows if row.get("kept")]
+    seed = FAMILY_SEED[family]
+    if kept:
+        best = max(kept, key=lambda row: float(row["mIoU"]))
+        parent_arm = str(best["arm"])
+        parent_miou = float(best["mIoU"])
+    else:
+        parent_arm = str(seed["arm"])
+        parent_miou = float(seed["miou"])
+    if fresh:
+        return parent_arm, parent_miou, 0, done, rows
+    ordered = sorted(rows, key=lambda row: float(row.get("_mtime") or 0.0))
+    no_rise = 0
+    for row in reversed(ordered):
+        if row.get("kept") and float(row["mIoU"]) + 1e-12 >= parent_miou:
+            break
+        no_rise += 1
+    return parent_arm, parent_miou, no_rise, done, rows
 
 
 def run_gt_episode(
     root: Path,
     *,
-    tunnel_id: str = "5-1",
+    family: str | None = None,
+    tunnel_id: str | None = None,
     model_id: str = "grok",
     max_full_runs: int = 12,
+    max_no_rise: int | None = None,
     resume: bool = False,
+    fresh: bool = False,
 ) -> dict:
     from prior_agent.close_plan import close_plan
     from prior_agent.plan_rules import (
-        MAX_NO_RISE,
         apply_try_result,
         family_for_tunnel,
+        max_no_rise_for_family,
         plan_stopped,
         target_for_family,
     )
 
     root = Path(root)
-    family = family_for_tunnel(tunnel_id)
+    if family is None:
+        if tunnel_id is None:
+            tunnel_id = "5-1"
+        family = family_for_tunnel(tunnel_id)
+    family = family.strip().lower()
+    if family not in FAMILY_TUNNEL:
+        raise ValueError(f"unsupported_family:{family}")
+    tunnel_id = FAMILY_TUNNEL[family]
     target = target_for_family(family)
-    existing = load_gt_arms(root, tunnel_id, model_id) if resume else []
-    if resume and existing:
-        history = existing
-        kept = [row for row in existing if row.get("kept")]
-        best_row = max(kept, key=lambda row: float(row["mIoU"])) if kept else existing[0]
-        parent_arm = str(best_row["arm"])
-        parent_miou = float(best_row["mIoU"])
-        parent = next(
-            (row for row in existing if row.get("arm") == PARENT_ARM),
-            best_row,
-        )
-        ordered = sorted(
-            existing,
-            key=lambda row: float(row.get("_mtime") or 0.0),
-        )
-        no_rise = 0
-        for row in reversed(ordered):
-            if row.get("kept") and float(row["mIoU"]) + 1e-12 >= parent_miou:
-                break
-            no_rise += 1
+    if max_no_rise is None:
+        max_no_rise = max_no_rise_for_family(family)
     else:
-        parent = seed_parent_from_deployment(
-            root, tunnel_id=tunnel_id, model_id=model_id
+        max_no_rise = int(max_no_rise)
+
+    existing = load_gt_arms(root, tunnel_id, model_id)
+    if existing:
+        parent_arm, parent_miou, no_rise, done_names, history = resume_state(
+            root, family=family, model_id=model_id, fresh=fresh
         )
-        parent_arm = parent["arm"]
-        parent_miou = float(parent["mIoU"])
+    else:
+        seed = FAMILY_SEED[family]
+        parent_arm = str(seed["arm"])
+        parent_miou = float(seed["miou"])
         no_rise = 0
-        history = [parent]
+        done_names = set()
+        history = []
 
-    done_names = {row["arm"] for row in history}
-    closed: set[str] = set()
     full_runs = sum(1 for row in history if row.get("action") == "full_run")
+    stop_reason = "target_or_budget"
 
-    while not plan_stopped(parent_miou, no_rise, target=target):
-        progressed = False
-        for try_spec in proposed_tries(parent_arm):
-            mechanism = try_spec["mechanism"]
-            if mechanism in closed:
-                continue
-            if try_spec["name"] in done_names:
-                continue
-            action = try_spec["action"]
-            if action == "full_run" and full_runs >= max_full_runs:
-                continue
+    while not plan_stopped(
+        parent_miou, no_rise, target=target, max_no_rise=max_no_rise
+    ):
+        queue = propose_tries(family, parent_arm, done_names)
+        if not queue:
+            stop_reason = "no_residual_tries"
             print(
-                f"TRY {try_spec['name']} action={action} source={parent_arm} "
-                f"mechanism={mechanism} no_rise={no_rise}/{MAX_NO_RISE}",
+                f"STOP no_residual_tries parent={parent_arm} "
+                f"no_rise={no_rise}/{max_no_rise} mIoU={parent_miou:.3f}",
                 flush=True,
             )
-            entry = run_gt_arm(
-                root,
-                tunnel_id=tunnel_id,
-                model_id=model_id,
-                name=try_spec["name"],
-                overrides=try_spec["overrides"],
-                source_arm=parent_arm,
-                action=action,
-                family=family,
-                rationale=try_spec["rationale"],
-            )
-            if action == "full_run":
-                full_runs += 1
-            history.append(entry)
-            done_names.add(entry["arm"])
-            child_miou = float(entry["mIoU"])
-            kept = child_miou > parent_miou
-            entry["kept"] = kept
-            entry["parent"] = parent_arm
-            entry["parent_miou"] = parent_miou
-            print(
-                f"RESULT {entry['arm']} mIoU={child_miou:.3f} "
-                f"kept={kept} parent={parent_arm}",
-                flush=True,
-            )
-            old_parent = parent_arm
-            parent_arm, parent_miou, no_rise = apply_try_result(
-                parent_arm=parent_arm,
-                parent_miou=parent_miou,
-                no_rise=no_rise,
-                child_arm=entry["arm"],
-                child_miou=child_miou,
-            )
-            if parent_arm != old_parent:
-                closed.clear()
-            else:
-                closed.add(mechanism)
-            progressed = True
             break
-        if not progressed:
-            raise RuntimeError(
-                f"no_residual_tries_for_parent:{parent_arm} "
-                f"no_rise={no_rise}/{MAX_NO_RISE} mIoU={parent_miou:.3f}"
-            )
+        try_spec = queue[0]
+        action = try_spec["action"]
+        if action == "full_run" and full_runs >= max_full_runs:
+            done_names.add(try_spec["name"])
+            continue
+        print(
+            f"TRY {try_spec['name']} action={action} source={parent_arm} "
+            f"mechanism={try_spec['mechanism']} no_rise={no_rise}/{max_no_rise}",
+            flush=True,
+        )
+        entry = run_gt_arm(
+            root,
+            tunnel_id=tunnel_id,
+            model_id=model_id,
+            name=try_spec["name"],
+            overrides=try_spec["overrides"],
+            source_arm=parent_arm,
+            action=action,
+            family=family,
+            rationale=try_spec["rationale"],
+        )
+        if action == "full_run":
+            full_runs += 1
+        history.append(entry)
+        done_names.add(entry["arm"])
+        child_miou = float(entry["mIoU"])
+        kept = child_miou > parent_miou
+        entry["kept"] = kept
+        entry["parent"] = parent_arm
+        entry["parent_miou"] = parent_miou
+        print(
+            f"RESULT {entry['arm']} mIoU={child_miou:.3f} "
+            f"kept={kept} parent={parent_arm}",
+            flush=True,
+        )
+        parent_arm, parent_miou, no_rise = apply_try_result(
+            parent_arm=parent_arm,
+            parent_miou=parent_miou,
+            no_rise=no_rise,
+            child_arm=entry["arm"],
+            child_miou=child_miou,
+        )
 
     shelves = rebuild_gt_shelves(root, tunnel_id=tunnel_id, model_id=model_id)
     close_summary = close_plan(root, family)
@@ -784,19 +804,20 @@ def run_gt_episode(
             + ",".join(item["id"] for item in close_summary.get("architecture_audit") or [])
         )
     return {
+        "family": family,
         "best": {"name": parent_arm, "mIoU": parent_miou},
         "full_runs": full_runs,
         "no_rise": no_rise,
+        "stop_reason": stop_reason,
         "completed": len(history),
-        "baseline_miou": 0.818 if family == "complex" else None,
-        "parent_miou": float(parent["mIoU"]),
+        "baseline_miou": 0.818 if family == "complex" else 0.850,
         "shelves": {key: str(path) for key, path in shelves.items()},
         "close_plan": close_summary,
         "history": [
             {
                 "arm": row["arm"],
                 "mIoU": row["mIoU"],
-                "kept": row["kept"],
+                "kept": row.get("kept"),
                 "parent": row.get("parent"),
             }
             for row in history
@@ -825,8 +846,8 @@ def _shelf_refs(family: str) -> str:
     if family == "continuous":
         return "Reference scores: labelled baseline **0.850**; target **0.900**."
     if family == "staggered":
-        return "Reference scores: family floor and stored best come from stored_best.md."
-    return "Reference scores: see stored_best.md for this family."
+        return "Reference scores: family floor and best come from best.md."
+    return "Reference scores: see best.md for this family."
 
 
 def rebuild_gt_shelves(
@@ -870,7 +891,7 @@ def rebuild_gt_shelves(
         f"# {tunnel_id} GT push measurements",
         "",
         "Development episode with ground truth. Keep rule: mean IoU strictly "
-        "above the parent. Deployment proxy shelves are separate.",
+        "above the parent.",
         "",
         _shelf_refs(family),
         "",
@@ -912,26 +933,49 @@ def rebuild_gt_shelves(
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(description="5-1 GT push episode")
+    parser = argparse.ArgumentParser(description="Family GT push episode")
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
-    parser.add_argument("--tunnel-id", default="5-1")
+    parser.add_argument(
+        "--family",
+        choices=sorted(FAMILY_TUNNEL),
+        default=None,
+        help="continuous or complex. Required unless --tunnel-id is set.",
+    )
+    parser.add_argument(
+        "--tunnel-id",
+        default=None,
+        help="Legacy tunnel id (3-1 continuous, 5-1 complex).",
+    )
     parser.add_argument("--model-id", default="grok")
     parser.add_argument("--max-full-runs", type=int, default=12)
-    parser.add_argument("--seed-only", action="store_true")
+    parser.add_argument(
+        "--max-no-rise",
+        type=int,
+        default=None,
+        help="Override the family no-rise budget for this episode only.",
+    )
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Start a new plan from the best with no_rise=0.",
+    )
     args = parser.parse_args(argv)
-    if args.seed_only:
-        entry = seed_parent_from_deployment(
-            args.root, tunnel_id=args.tunnel_id, model_id=args.model_id
-        )
-        print(json.dumps({"seeded": entry["arm"], "mIoU": entry["mIoU"]}, indent=2))
-        return 0
+    family = args.family
+    tunnel_id = args.tunnel_id
+    if family is None and tunnel_id is None:
+        parser.error("one of --family or --tunnel-id is required")
+    if family == "staggered" or tunnel_id == "1-1":
+        parser.error("staggered has no residual GT queue in this CLI")
     summary = run_gt_episode(
         args.root,
-        tunnel_id=args.tunnel_id,
+        family=family,
+        tunnel_id=tunnel_id,
         model_id=args.model_id,
         max_full_runs=args.max_full_runs,
-        resume=args.resume,
+        max_no_rise=args.max_no_rise,
+        resume=args.resume or args.fresh,
+        fresh=args.fresh,
     )
     print(json.dumps({k: v for k, v in summary.items() if k != "history"}, indent=2))
     print(json.dumps(summary["history"], indent=2))

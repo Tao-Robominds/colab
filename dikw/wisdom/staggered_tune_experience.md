@@ -1,6 +1,6 @@
 # Staggered tune experience
 
-Status: distilled experience for family staggered. Per-model archives live under `dikw/wisdom/experience/`. Proxy formula: [`staggered_miou_proxy.md`](staggered_miou_proxy.md).
+Status: distilled experience for family staggered. Per-model archives live under `dikw/wisdom/experience/`.
 
 Scan: `data/scans/1-1.txt`.
 Clusters: 41 kept treatments.

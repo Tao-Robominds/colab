@@ -446,5 +446,17 @@ if k_row_gate_record is not None:
         json.dump(k_row_gate_record, _gf, indent=2)
         _gf.write("\n")
     print(f"K-row gate evidence -> {_gate_path}")
+_segments = []
+for _group in (joint_horizontal, joint_oblique_positive, joint_oblique_negtive):
+    for _line in _group:
+        _x1, _y1, _x2, _y2 = [float(v) for v in _line[0]]
+        _segments.append([_x1, _y1, _x2, _y2])
+for _x0, _theta in all_mid_lines:
+    _segments.append([float(_x0), 0.0, float(_x0), float(L - 1)])
+_joints_path = os.path.join(os.path.dirname(paths["initial_points"]), "detection_joints.json")
+with open(_joints_path, "w") as _jf:
+    json.dump({"segments": _segments, "shape": [int(L), int(W)]}, _jf, indent=2)
+    _jf.write("\n")
+print(f"Detection joints -> {_joints_path}")
 print(f"Detection complete -> {paths['initial_points']}")
 

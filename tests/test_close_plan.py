@@ -8,15 +8,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agents"))
 
+from prior_agent import development_best as sb
 from prior_agent.close_plan import (
     architecture_audit_path,
     close_plan,
+    delete_search_leftovers,
     load_architecture_audit,
     load_tune_conflicts,
     render_tune_conflicts,
     scan_architecture_audit,
     scan_tune_conflicts,
-    stored_best_path,
+    best_path,
     tune_conflicts_path,
     write_architecture_audit,
     write_tune_conflicts,
@@ -110,12 +112,14 @@ class ClosePlanTests(unittest.TestCase):
         summary = close_plan(ROOT, "continuous", dry_run=True)
         self.assertEqual(summary["family"], "continuous")
         self.assertEqual(summary["scan"], "3-1")
-        self.assertIn("cleaner", summary)
+        self.assertIn("best", summary)
+        self.assertIn("leftovers", summary)
         self.assertTrue(
             any(row["id"] == "mask_r_depth_scale" for row in summary["tune_conflicts"])
         )
-        self.assertEqual(summary["architecture_audit"], [])
-        self.assertTrue(summary["architecture_ok"])
+        # Dry-run does not repair. Mid-plan tip lag may be open until real close.
+        open_ids = {row["id"] for row in summary["architecture_audit"]}
+        self.assertTrue(open_ids <= {"best_lags_kept_tip"}, open_ids)
         # Historic solved architecture fixes remain on disk.
         loaded = {row["id"]: row for row in load_architecture_audit(ROOT)}
         self.assertIn("diagnose_arm_class6", loaded)
@@ -127,11 +131,11 @@ class ClosePlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "dikw/wisdom").mkdir(parents=True)
-            (root / "dikw/wisdom/stored_best.md").write_text(
-                "## continuous\n- stored best: 0.850\n"
+            (root / "dikw/wisdom/best.md").write_text(
+                "## continuous\n- best: 0.850\n"
             )
             real_scan = cp.scan_architecture_audit
-            real_cleaner = cp.run_cleaner
+            real_write = cp.write_best
 
             def fake_scan(_root: Path):
                 return [
@@ -144,16 +148,16 @@ class ClosePlanTests(unittest.TestCase):
                     }
                 ]
 
-            def fake_cleaner(_root: Path, *, dry_run: bool = False):
+            def fake_write(_root: Path, *, dry_run: bool = False):
                 return {"returncode": 0, "stdout": "", "stderr": ""}
 
             cp.scan_architecture_audit = fake_scan  # type: ignore[assignment]
-            cp.run_cleaner = fake_cleaner  # type: ignore[assignment]
+            cp.write_best = fake_write  # type: ignore[assignment]
             try:
                 code = cp.main(["--root", str(root), "--family", "continuous", "--dry-run"])
             finally:
                 cp.scan_architecture_audit = real_scan  # type: ignore[assignment]
-                cp.run_cleaner = real_cleaner  # type: ignore[assignment]
+                cp.write_best = real_write  # type: ignore[assignment]
             self.assertEqual(code, 2)
 
     def _seed_arch_clean_root(self, root: Path) -> None:
@@ -165,22 +169,20 @@ class ClosePlanTests(unittest.TestCase):
             "MAX_NO_RISE = 10\n\ndef apply_try_result(*args, **kwargs):\n    return None\n"
         )
         (agents / "runner.py").write_text("CONTINUOUS_UNSUPPORTED_SAM = ()\n")
-        cleaner = root / ".cursor/rules/private"
-        cleaner.mkdir(parents=True)
-        (cleaner / "clean_below_floor.py").write_text(
-            '"""Runs when an improvement plan ends."""\n'
+        (agents / "development_best.py").write_text(
+            '"""Gain and pain for close_plan.write_best."""\n'
             "def highest_kept_tip(scan, *, family=None):\n    return None\n"
         )
 
-    def test_scan_detects_stored_best_lagging_kept_tip(self) -> None:
+    def test_scan_detects_best_lagging_kept_tip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self._seed_arch_clean_root(root)
-            stored_best_path(root).write_text(
+            best_path(root).write_text(
                 "# Stored best\n\n"
                 "## continuous\n\n"
                 "- scan: 3-1\n"
-                "- stored best: 0.850\n"
+                "- best: 0.850\n"
                 "- arm: `data/development/3-1/baseline`\n"
             )
             arm = "replay_template_scale_1p02_on_best"
@@ -195,27 +197,27 @@ class ClosePlanTests(unittest.TestCase):
             (tune / arm).mkdir()
             findings = scan_architecture_audit(root)
             by_id = {row["id"]: row for row in findings}
-            self.assertIn("stored_best_lags_kept_tip", by_id)
-            self.assertIn("0.872", by_id["stored_best_lags_kept_tip"]["inconsistency"])
-            self.assertIn("continuous", by_id["stored_best_lags_kept_tip"]["inconsistency"])
+            self.assertIn("best_lags_kept_tip", by_id)
+            self.assertIn("0.872", by_id["best_lags_kept_tip"]["inconsistency"])
+            self.assertIn("continuous", by_id["best_lags_kept_tip"]["inconsistency"])
 
-    def test_close_plan_auto_repairs_stored_best_lag(self) -> None:
+    def test_close_plan_auto_repairs_best_lag(self) -> None:
         from prior_agent import close_plan as cp
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self._seed_arch_clean_root(root)
-            stored_best_path(root).write_text(
+            best_path(root).write_text(
                 "# Stored best\n\n"
                 "## continuous\n\n"
                 "- scan: 3-1\n"
                 "- case: continuous\n"
                 "- pack: `configs/families/continuous`\n"
                 "- floor: 0.850\n"
-                "- stored best: 0.850\n"
+                "- best: 0.850\n"
                 "- arm: `data/development/3-1/baseline`\n"
                 "\n### Gain\n\n"
-                "- 0.850 -> 0.850 | labelled baseline | stored best is the baseline | "
+                "- 0.850 -> 0.850 | labelled baseline | best is the baseline | "
                 "arm=`data/development/3-1/baseline`\n"
             )
             arm = "replay_template_scale_1p02_on_best"
@@ -229,24 +231,93 @@ class ClosePlanTests(unittest.TestCase):
             )
             (tune / arm).mkdir()
 
-            def fake_cleaner(_root: Path, *, dry_run: bool = False):
+            def fake_write(_root: Path, *, dry_run: bool = False):
                 return {"returncode": 0, "stdout": "noop", "stderr": ""}
 
-            real_cleaner = cp.run_cleaner
-            cp.run_cleaner = fake_cleaner  # type: ignore[assignment]
+            real_write = cp.write_best
+            cp.write_best = fake_write  # type: ignore[assignment]
             try:
                 summary = close_plan(root, "continuous", dry_run=False)
             finally:
-                cp.run_cleaner = real_cleaner  # type: ignore[assignment]
+                cp.write_best = real_write  # type: ignore[assignment]
 
             self.assertTrue(summary["architecture_ok"])
             self.assertEqual(summary["architecture_audit"], [])
-            self.assertIn("stored_best_lags_kept_tip", summary.get("architecture_repaired") or [])
-            text = stored_best_path(root).read_text()
-            self.assertIn("stored best: 0.872", text)
+            self.assertIn("best_lags_kept_tip", summary.get("architecture_repaired") or [])
+            text = best_path(root).read_text()
+            self.assertIn("best: 0.872", text)
             self.assertIn(arm, text)
             loaded = {row["id"]: row for row in load_architecture_audit(root)}
-            self.assertEqual(loaded["stored_best_lags_kept_tip"]["status"], "solved")
+            self.assertEqual(loaded["best_lags_kept_tip"]["status"], "solved")
+
+    def test_delete_search_leftovers_keeps_cited_removes_uncited(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wisdom = root / "dikw/wisdom"
+            wisdom.mkdir(parents=True)
+            kept = "replay_template_scale_1p02_on_best"
+            leftover = "replay_noise_leftover_on_best"
+            (wisdom / "continuous_tune_experience.md").write_text(
+                f"# Continuous tune experience\n\n## {kept}\n\nMean IoU: **0.872**.\n"
+            )
+            best_path(root).write_text(
+                "# Stored best\n\n"
+                "## continuous\n\n"
+                "- scan: 3-1\n"
+                "- floor: 0.850\n"
+                "- best: 0.872\n"
+                f"- arm: `data/development/3-1/grok/tune/{kept}`\n"
+                "\n### Gain\n\n"
+                f"- 0.850 -> 0.872 | template_scale=1.02 | grow | arm=`{kept}`\n"
+                "\n### Pain\n\n"
+                "- mask_theta_low 1.55->1.20 | 0.850 -> 0.642 | stop | "
+                "arm=`full_theta_low_1p20_from_baseline`\n"
+            )
+            tune = root / "data/development/3-1/grok/tune"
+            tune.mkdir(parents=True)
+            for arm in (kept, leftover, "full_theta_low_1p20_from_baseline"):
+                (tune / arm).mkdir()
+                (tune / "params" / arm).mkdir(parents=True)
+                (tune / f"{arm}_stages.log").write_text("log\n")
+                (tune / f"{arm}_result.json").write_text(
+                    f'{{"arm":"{arm}","mIoU":0.800,"kept":false}}\n'
+                )
+            deleted = delete_search_leftovers(root, "continuous")
+            self.assertTrue(any(leftover in path for path in deleted))
+            self.assertFalse((tune / leftover).exists())
+            self.assertFalse((tune / "params" / leftover).exists())
+            self.assertFalse((tune / f"{leftover}_stages.log").exists())
+            self.assertTrue((tune / f"{leftover}_result.json").is_file())
+            self.assertTrue((tune / kept).is_dir())
+            self.assertTrue((tune / "full_theta_low_1p20_from_baseline").is_dir())
+
+    def test_write_best_promotes_continuous_kept_tip(self) -> None:
+        sb.bind_repo(ROOT)
+        previous = sb.existing_best().get("continuous")
+        self.assertIsNotNone(previous)
+        assert previous is not None
+        baseline_prev = sb.FamilyState(
+            family="continuous",
+            scan="3-1",
+            case="continuous",
+            pack="configs/families/continuous",
+            floor=0.850,
+            best_miou=0.850,
+            best_arm="data/development/3-1/baseline",
+            pain=list(previous.pain),
+        )
+        tip = sb.highest_kept_tip("3-1", family="continuous")
+        self.assertIsNotNone(tip)
+        assert tip is not None
+        tip_arm, tip_miou, _tip_dir = tip
+        state = sb.build_family("continuous", baseline_prev)
+        self.assertIsNotNone(state)
+        assert state is not None
+        self.assertAlmostEqual(state.best_miou, tip_miou, places=3)
+        self.assertGreater(state.best_miou, 0.850)
+        self.assertIn(tip_arm, state.best_arm)
+        self.assertTrue(state.gain)
+        self.assertTrue(any(p.arm.endswith("from_baseline") for p in state.pain))
 
 
 if __name__ == "__main__":

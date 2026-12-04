@@ -50,7 +50,9 @@ def run_stages(
     env["MPLBACKEND"] = env.get("MPLBACKEND", "Agg")
     subprocess.run(cmd, cwd=str(REPO_ROOT), env=env, check=True)
     root = Path(out_root).resolve() if out_root is not None else Path(
-        env.get("PROXY4TUN_OUT_ROOT", SAM4TUN_ROOT / chosen / "data")
+        env.get("RSI4TUN_OUT_ROOT")
+        or env.get("PROXY4TUN_OUT_ROOT")
+        or (SAM4TUN_ROOT / chosen / "data")
     )
     return root / tunnel_id
 

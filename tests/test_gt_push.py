@@ -12,12 +12,22 @@ sys.path.insert(0, str(ROOT / "agents"))
 from prior_agent.gt_push import (
     CLASS_NAMES_6,
     CLASS_NAMES_7,
+    COMPLEX_CLOSED_MECHANISMS,
     class_names_for_family,
     class_names_for_labels,
     diagnose_arm,
     keep_miou,
+    propose_tries,
     rebuild_gt_shelves,
+    resume_state,
     summarize_k_confusion,
+)
+from prior_agent.plan_rules import (
+    MAX_NO_RISE,
+    apply_try_result,
+    max_no_rise_for_family,
+    plan_stopped,
+    target_for_family,
 )
 
 
@@ -139,6 +149,107 @@ class GtShelvesTests(unittest.TestCase):
         self.assertIn("0.850", text)
         self.assertNotIn("Family `complex`", text)
         self.assertNotIn("| A4 |", text)
+
+
+class ComplexProposeTests(unittest.TestCase):
+    def test_complex_budget_is_40(self) -> None:
+        self.assertEqual(max_no_rise_for_family("complex"), 40)
+        self.assertFalse(plan_stopped(0.869, 10, target=0.9, family="complex"))
+        self.assertTrue(plan_stopped(0.869, 40, target=0.9, family="complex"))
+
+    def test_max_no_rise_override_wins_over_family_budget(self) -> None:
+        self.assertEqual(max_no_rise_for_family("complex"), 40)
+        self.assertEqual(max_no_rise_for_family("continuous"), 40)
+        self.assertTrue(plan_stopped(0.869, 10, target=0.9, max_no_rise=10))
+        self.assertFalse(plan_stopped(0.869, 10, target=0.9, max_no_rise=40))
+        self.assertFalse(plan_stopped(0.869, 9, target=0.9, max_no_rise=10))
+
+    def test_proposed_tries_exclude_closed_and_include_template_scale(self) -> None:
+        parent = "replay_proud_r010_6mm_on_parent_band_3p72_3p85"
+        queue = propose_tries("complex", parent, set())
+        mechanisms = {spec["mechanism"] for spec in queue}
+        names = [spec["name"] for spec in queue]
+        self.assertIn("template_scale", mechanisms)
+        self.assertTrue(any("template_scale_1p02" in name for name in names))
+        self.assertTrue(any("k_height_" in name for name in names))
+        for closed in COMPLEX_CLOSED_MECHANISMS:
+            self.assertNotIn(closed, mechanisms)
+        self.assertFalse(any("dark_m1300" in name for name in names))
+        self.assertFalse(any("angle_9p7" in name for name in names))
+        self.assertFalse(any("ring4_shift" in name for name in names))
+        self.assertFalse(any("proud_r008" in name for name in names))
+        self.assertFalse(any("band_3p74" in name for name in names))
+
+
+class ContinuousPushRulesTests(unittest.TestCase):
+    def test_rise_becomes_parent_and_reopens_budget(self) -> None:
+        parent, miou, no_rise = apply_try_result(
+            parent_arm="baseline",
+            parent_miou=0.850,
+            no_rise=6,
+            child_arm="mirror_off",
+            child_miou=0.861,
+        )
+        self.assertEqual(parent, "mirror_off")
+        self.assertEqual(miou, 0.861)
+        self.assertEqual(no_rise, 0)
+
+    def test_flat_or_fall_consumes_budget(self) -> None:
+        parent, miou, no_rise = apply_try_result(
+            parent_arm="mirror_off",
+            parent_miou=0.861,
+            no_rise=6,
+            child_arm="angle_step",
+            child_miou=0.860,
+        )
+        self.assertEqual(parent, "mirror_off")
+        self.assertEqual(miou, 0.861)
+        self.assertEqual(no_rise, 7)
+
+    def test_stop_only_at_target_or_family_budget(self) -> None:
+        target = target_for_family("continuous")
+        budget = max_no_rise_for_family("continuous")
+        self.assertEqual(budget, 40)
+        self.assertEqual(max_no_rise_for_family("staggered"), 10)
+        self.assertEqual(MAX_NO_RISE, 10)
+        self.assertFalse(plan_stopped(0.872, 10, target=target, family="continuous"))
+        self.assertFalse(plan_stopped(0.872, 39, target=target, max_no_rise=budget))
+        self.assertTrue(plan_stopped(target, 0, target=target, family="continuous"))
+        self.assertTrue(plan_stopped(0.872, budget, target=target, family="continuous"))
+        self.assertTrue(plan_stopped(0.861, MAX_NO_RISE, target=0.95, family="staggered"))
+
+    def test_propose_tries_excludes_banned_and_includes_template_1p04(self) -> None:
+        parent = "replay_template_scale_1p02_on_best"
+        done = {
+            "replay_angle_m0p12_on_replay_template_scale_1p02_on_best",
+            "replay_mirror_toggle_on_replay_template_scale_1p02_on_best",
+            "replay_segwidth_1180_on_replay_template_scale_1p02_on_best",
+            "full_theta_low_1p20_from_baseline",
+        }
+        queue = propose_tries("continuous", parent, done)
+        names = [spec["name"] for spec in queue]
+        self.assertTrue(names)
+        self.assertEqual(
+            names[0], "replay_template_scale_1p04_on_replay_template_scale_1p02_on_best"
+        )
+        self.assertTrue(any("template_scale_1p04" in name for name in names))
+        self.assertTrue(any("k_height_810" in name for name in names))
+        self.assertTrue(any("segwidth_1150" in name for name in names))
+        self.assertFalse(any("theta_low_1p20" in name for name in names))
+        self.assertFalse(any("angle_m0p12" in name for name in names))
+        self.assertFalse(any("mirror_toggle" in name for name in names))
+        self.assertFalse(any("segwidth_1180" in name for name in names))
+
+    def test_fresh_resume_resets_no_rise(self) -> None:
+        tune = ROOT / "data/development/3-1/grok/tune"
+        if not tune.is_dir():
+            self.skipTest("continuous tune dir missing")
+        parent, miou, no_rise, done, _rows = resume_state(
+            ROOT, family="continuous", fresh=True
+        )
+        self.assertEqual(no_rise, 0)
+        self.assertGreaterEqual(miou, 0.850)
+        self.assertIn(parent, done or {parent})
 
 
 if __name__ == "__main__":
