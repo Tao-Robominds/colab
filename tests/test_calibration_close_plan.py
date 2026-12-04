@@ -84,7 +84,7 @@ def _write_module_tree(root: Path, *, acceptance: str = '("pq_only", "sc_only", 
 
 
 class CalibrationClosePlanTests(unittest.TestCase):
-    def test_architecture_audit_keeps_history_and_marks_solved(self) -> None:
+    def test_architecture_audit_writes_current_status_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path = write_architecture_audit(
@@ -104,10 +104,9 @@ class CalibrationClosePlanTests(unittest.TestCase):
 
             path2 = write_architecture_audit(root, [])
             self.assertEqual(path2, path)
-            loaded = load_architecture_audit(root)
-            self.assertEqual(len(loaded), 1)
-            self.assertEqual(loaded[0]["id"], "demo_bug")
-            self.assertEqual(loaded[0]["status"], "solved")
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("No open findings", text)
+            self.assertEqual(load_architecture_audit(root), [])
 
     def test_planted_acceptance_break_stays_open(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

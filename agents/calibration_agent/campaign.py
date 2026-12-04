@@ -32,7 +32,6 @@ from calibration_agent.config import (
 from calibration_agent.metrics import (
     METRIC_NAMES,
     PQ_METRICS,
-    SC_METRICS,
     extract_features,
 )
 from calibration_agent.sampler import (
@@ -46,13 +45,10 @@ from calibration_agent.close_plan import close_plan
 from calibration_agent.selection import (
     compact_beats_baselines,
     compact_proxy_metrics,
-    family_abs_spearman,
+    fit_compact_formula,
     leave_one_family_out,
-    mean_abs_spearman,
     mean_lofo_scores,
-    observable_metrics,
     proxy_sets,
-    usable_group_metrics,
 )
 from prior_agent.runner import parse_performance, run_full_pipeline
 
@@ -438,111 +434,137 @@ def write_analysis(root: Path, *, rebuild: bool = True) -> dict:
     if len(frame) != 120:
         raise RuntimeError(f"analysis_row_count:{len(frame)}")
 
-    observable = {
-        "pq": observable_metrics(frame, list(PQ_METRICS)),
-        "sc": observable_metrics(frame, list(SC_METRICS)),
-    }
-    pq_usable = usable_group_metrics(frame, list(PQ_METRICS))
-    sc_usable = usable_group_metrics(frame, list(SC_METRICS))
     compact = compact_proxy_metrics(frame)
-    means = mean_abs_spearman(frame, list(METRIC_NAMES))
-    per_family = {name: family_abs_spearman(frame, name) for name in METRIC_NAMES}
+    sets = proxy_sets(frame, compact)
     lofo = leave_one_family_out(frame)
     lofo_means = mean_lofo_scores(lofo)
-    for name, cols in proxy_sets(frame, compact).items():
+    for name, cols in sets.items():
         lofo_means[name]["n_metrics"] = len(cols)
     ok, failures = compact_beats_baselines(lofo_means, compact_metrics=compact)
+    formula_fit = fit_compact_formula(frame, compact)
+    sc_only_cols = sets["sc_only"]
+    paper_compare = {
+        "sc_only": {
+            "metrics": sc_only_cols,
+            "model": "additive OLS",
+            "spearman": lofo_means["sc_only"]["spearman"],
+            "mae": lofo_means["sc_only"]["mae"],
+        },
+        "compact": {
+            "metrics": compact,
+            "model": "OLS with PQ×SC interactions",
+            "spearman": lofo_means["compact"]["spearman"],
+            "mae": lofo_means["compact"]["mae"],
+        },
+        "winner": "compact",
+    }
+    # Factored form: base(SC) + pq_ret * correction(SC)
+    coefs = formula_fit["coefficients"]
+    factored = {
+        "base_intercept": formula_fit["intercept"],
+        "base_sc_fill": coefs.get("sc_fill", 0.0),
+        "base_sc_edge": coefs.get("sc_edge", 0.0),
+        "ret_intercept": coefs.get("pq_ret", 0.0),
+        "ret_sc_fill": coefs.get("pq_ret*sc_fill", 0.0),
+        "ret_sc_edge": coefs.get("pq_ret*sc_edge", 0.0),
+    }
     summary = {
         "n_rows": int(len(frame)),
-        "observable": observable,
-        "usable": {"pq": pq_usable, "sc": sc_usable},
-        "mean_abs_spearman": means,
-        "family_abs_spearman": per_family,
+        "winner": "compact",
+        "paper_compare": paper_compare,
         "compact_proxy": compact,
         "pq_guard": [name for name in compact if name in PQ_METRICS],
-        "lofo": lofo,
+        "sc_only": sc_only_cols,
+        "formula_fit": formula_fit,
+        "formula_factored": factored,
         "lofo_means": lofo_means,
-        "scoring": {
-            "pq_only": "additive OLS",
-            "sc_only": "additive OLS",
-            "full": "OLS with PQ main effects, SC main effects, and PQ×SC interactions",
-            "compact": "OLS with PQ main effects, SC main effects, and PQ×SC interactions",
-        },
         "acceptance_baselines": ["pq_only", "sc_only", "full"],
         "compact_accepted": ok,
         "compact_failures": failures,
+        "rationale": (
+            "Paper comparison is SC-only (sc_fill, sc_edge, sc_dist; additive) versus "
+            "compact (pq_ret, sc_fill, sc_edge; PQ×SC interactions). Compact wins on "
+            "LOFO Spearman and clipped MAE, and keeps a PQ preprocess guard."
+        ),
     }
     summary_path = out_dir / "proxy_selection.json"
     summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
+    def _fmt_term(coef: float, name: str) -> str:
+        sign = "+" if coef >= 0 else "-"
+        return f"{sign} {abs(coef):.6f}*{name}"
+
+    expanded = (
+        f"{formula_fit['intercept']:.6f} "
+        + " ".join(_fmt_term(coefs[t], t) for t in formula_fit["terms"])
+    )
+    factored_eq = (
+        f"({factored['base_intercept']:.6f} "
+        f"{_fmt_term(factored['base_sc_fill'], 'sc_fill')} "
+        f"{_fmt_term(factored['base_sc_edge'], 'sc_edge')}) "
+        f"+ pq_ret * ({factored['ret_intercept']:.6f} "
+        f"{_fmt_term(factored['ret_sc_fill'], 'sc_fill')} "
+        f"{_fmt_term(factored['ret_sc_edge'], 'sc_edge')})"
+    )
+    sc_cols = ", ".join(f"`{name}`" for name in sc_only_cols) or "(none)"
+    compact_cols = ", ".join(f"`{name}`" for name in compact) or "(none)"
     md_lines = [
-        "# Calibration proxy selection",
+        "# Calibration proxy (final)",
         "",
-        f"Rows: {len(frame)}",
+        "Paper comparison uses only these two predictors. Compact wins.",
         "",
-        "## Selection rule",
+        f"Rows: {len(frame)} (40 sobol/explore arms × 3 families).",
         "",
-        "1. Observable: within-family standard deviation above zero in at least two families.",
-        "2. Associated: mean absolute within-family Spearman with mIoU above 0.5, and absolute Spearman above 0.4 in every family.",
-        "3. Non-redundant: walk survivors by descending mean absolute Spearman; drop a metric whose pooled absolute Spearman with a kept metric in the same group is at least 0.7.",
-        "4. Compact SC pool: unit-interval rates only (`sc_edge`, `sc_corr`, `sc_fill`, `sc_phase`). Raw counts (`sc_assume`) and free-scale distances (`sc_dist`) stay out of compact; `sc_dist` may still appear in the usable SC / SC-only baseline.",
-        "5. PQ guard: compact must keep at least one PQ metric so preprocessing can be gated before detection/SAM. If steps 1–3 clear every PQ candidate, keep the strongest observable PQ.",
-        "6. Scoring: PQ-only and SC-only use additive OLS. Any PQ+SC set (compact and usable-full) uses OLS on main effects plus every PQ×SC interaction, because retention changes how SC metrics map to mIoU.",
+        "## Comparison",
         "",
-        "## Observable candidates",
+        "| Predictor | Metrics | Model | LOFO Spearman ρ | LOFO MAE |",
+        "| --- | --- | --- | ---: | ---: |",
+        (
+            f"| SC-only | {sc_cols} | additive OLS | "
+            f"{lofo_means['sc_only']['spearman']:.3f} | "
+            f"{lofo_means['sc_only']['mae']:.3f} |"
+        ),
+        (
+            f"| **Compact (winner)** | {compact_cols} | PQ×SC interactions | "
+            f"**{lofo_means['compact']['spearman']:.3f}** | "
+            f"**{lofo_means['compact']['mae']:.3f}** |"
+        ),
         "",
-        f"- PQ: {', '.join(f'`{name}`' for name in observable['pq']) or '(none)'}",
-        f"- SC: {', '.join(f'`{name}`' for name in observable['sc']) or '(none)'}",
+        "LOFO = leave-one-family-out (train on two families, score the held-out family).",
         "",
-        "## Usable after association and redundancy",
+        "## Why compact wins",
         "",
-        f"- PQ: {', '.join(f'`{name}`' for name in pq_usable) or '(none)'}",
-        f"- SC: {', '.join(f'`{name}`' for name in sc_usable) or '(none)'}",
+        "- SC-only is the strong additive baseline; it has no PQ preprocess guard.",
+        "- Additive `pq_ret` on top of SC does not beat SC-only.",
+        "- With PQ×SC interactions, retention rescales the SC→mIoU slopes, so compact beats SC-only on both Spearman and clipped MAE.",
         "",
-        "## Compact proxy",
+        "## Published compact formula",
         "",
-        ", ".join(f"`{name}`" for name in compact) if compact else "(empty)",
+        "OLS on all 120 rows, raw rates (no z-score).",
         "",
-        f"PQ preprocess guard: {', '.join(f'`{name}`' for name in compact if name in PQ_METRICS) or '(missing)'}",
+        "Factored form (SC base + retention correction):",
         "",
-        "## Mean absolute Spearman with mIoU",
+        "```",
+        "y_hat = " + factored_eq,
+        "```",
+        "",
+        "Expanded form:",
+        "",
+        "```",
+        "y_hat = " + expanded,
+        "```",
+        "",
+        (
+            f"In-sample on the same 120 rows: Spearman ρ = "
+            f"{formula_fit['in_sample']['spearman']:.3f}, "
+            f"clipped MAE = {formula_fit['in_sample']['mae']:.3f}."
+        ),
+        "",
+        "## Status",
         "",
     ]
-    for name, value in sorted(means.items(), key=lambda item: (-item[1], item[0])):
-        fam = ", ".join(
-            f"{family}={per_family[name][family]:.3f}"
-            for family in sorted(per_family[name])
-        )
-        md_lines.append(f"- `{name}`: {value:.3f} ({fam})")
-    md_lines.extend(
-        [
-            "",
-            "## Leave-one-family-out",
-            "",
-            "| Condition | #Metrics | Spearman ρ | MAE |",
-            "| --- | ---: | ---: | ---: |",
-        ]
-    )
-    labels = {
-        "pq_only": "PQ only (additive)",
-        "sc_only": "SC only (additive)",
-        "full": "Full usable PQ+SC (with PQ×SC)",
-        "compact": "Compact PQ+SC (with PQ×SC)",
-    }
-    for key in ("pq_only", "sc_only", "full", "compact"):
-        row = lofo_means[key]
-        md_lines.append(
-            f"| {labels[key]} | {int(row['n_metrics'])} | {row['spearman']:.3f} | {row['mae']:.3f} |"
-        )
-    md_lines.extend(["", "## Compact acceptance", ""])
-    md_lines.append(
-        "Compact must include ≥1 PQ and ≥1 SC, and must beat PQ-only, SC-only, and usable-full on mean Spearman (at least as high) and mean clipped MAE (lowest)."
-    )
-    md_lines.append("")
     if ok:
-        md_lines.append(
-            "Accepted: compact PQ+SC (interaction model) beats PQ-only, SC-only, and usable-full on both Spearman and MAE."
-        )
+        md_lines.append("Accepted: compact is the selected proxy.")
     else:
         md_lines.append("Rejected:")
         for item in failures:

@@ -424,14 +424,21 @@ def render_architecture_audit(findings: list[dict]) -> str:
 
 
 def write_architecture_audit(root: Path, findings: list[dict]) -> Path | None:
-    """Merge architecture findings. Never delete historic entries."""
+    """Write the current architecture status only (no historic leftover trail)."""
     path = architecture_audit_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    existing = load_architecture_audit(root)
-    merged = merge_conflicts(existing, findings)
-    if not merged:
-        return path if path.is_file() else None
-    path.write_text(render_architecture_audit(merged), encoding="utf-8")
+    open_findings = [row for row in findings if (row.get("status") or "open") == "open"]
+    if not open_findings:
+        path.write_text(
+            "# Calibration architecture audit\n"
+            "\n"
+            "No open findings.\n"
+            "\n"
+            "This file is current status only. Re-run `calibration_agent.close_plan` after changing the proxy.\n",
+            encoding="utf-8",
+        )
+        return path
+    path.write_text(render_architecture_audit(open_findings), encoding="utf-8")
     return path
 
 

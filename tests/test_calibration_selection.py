@@ -17,6 +17,7 @@ from calibration_agent.selection import (
     compact_proxy_metrics,
     design_matrix,
     ensure_pq_guard,
+    fit_compact_formula,
     leave_one_family_out,
     mean_lofo_scores,
     observable_metrics,
@@ -155,6 +156,55 @@ class SelectionTests(unittest.TestCase):
         )
         self.assertFalse(ok)
         self.assertIn("missing_pq_preprocess_guard", failures)
+
+    def test_fit_compact_formula_recovers_known_slopes(self):
+        rng = np.random.default_rng(7)
+        rows = []
+        for family in ("staggered", "continuous", "complex"):
+            for _ in range(40):
+                pq_ret = float(rng.uniform(0.1, 0.9))
+                sc_fill = float(rng.uniform(0.2, 0.95))
+                sc_edge = float(rng.uniform(0.2, 0.95))
+                miou = (
+                    0.12
+                    + 0.31 * pq_ret
+                    + 0.27 * sc_fill
+                    + 0.19 * sc_edge
+                    + 0.41 * pq_ret * sc_fill
+                    - 0.23 * pq_ret * sc_edge
+                )
+                rows.append(
+                    {
+                        "family": family,
+                        "mIoU": miou,
+                        "pq_ret": pq_ret,
+                        "sc_fill": sc_fill,
+                        "sc_edge": sc_edge,
+                        "pq_fit": 0.0,
+                        "pq_orient": 1.0,
+                        "pq_nan": 1.0 - pq_ret,
+                        "pq_depth_range": 0.1,
+                        "sc_assume": 1.0,
+                        "sc_corr": sc_fill,
+                        "sc_dist": 10.0,
+                        "sc_phase": 0.1,
+                    }
+                )
+        frame = pd.DataFrame(rows)
+        fit = fit_compact_formula(
+            frame,
+            ["pq_ret", "sc_fill", "sc_edge"],
+            decimals=6,
+        )
+        self.assertAlmostEqual(fit["intercept"], 0.12, places=5)
+        self.assertAlmostEqual(fit["coefficients"]["pq_ret"], 0.31, places=5)
+        self.assertAlmostEqual(fit["coefficients"]["sc_fill"], 0.27, places=5)
+        self.assertAlmostEqual(fit["coefficients"]["sc_edge"], 0.19, places=5)
+        self.assertAlmostEqual(fit["coefficients"]["pq_ret*sc_fill"], 0.41, places=5)
+        self.assertAlmostEqual(fit["coefficients"]["pq_ret*sc_edge"], -0.23, places=5)
+        self.assertIn("y_hat =", fit["equation"])
+        self.assertGreater(fit["in_sample"]["spearman"], 0.99)
+        self.assertLess(fit["in_sample"]["mae"], 1e-6)
 
 
 if __name__ == "__main__":

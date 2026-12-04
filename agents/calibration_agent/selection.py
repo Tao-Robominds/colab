@@ -171,6 +171,21 @@ def proxy_sets(frame: pd.DataFrame, compact: list[str]) -> dict[str, list[str]]:
 ACCEPTANCE_BASELINES = ("pq_only", "sc_only", "full")
 
 
+def design_matrix_terms(frame: pd.DataFrame, cols: list[str]) -> list[str]:
+    """Term names in the same order as design_matrix columns."""
+    if not cols:
+        return []
+    use = [col for col in cols if float(frame[col].std(ddof=0)) > 1e-12]
+    if not use:
+        return []
+    terms = list(use)
+    pq = _pq_names(use)
+    sc = _sc_names(use)
+    if pq and sc:
+        terms.extend(f"{p}*{s}" for p in pq for s in sc)
+    return terms
+
+
 def design_matrix(frame: pd.DataFrame, cols: list[str]) -> np.ndarray:
     """Build the regression matrix for a metric set.
 
@@ -193,6 +208,52 @@ def design_matrix(frame: pd.DataFrame, cols: list[str]) -> np.ndarray:
         for s in sc
     ]
     return np.column_stack([base, *interactions])
+
+
+def fit_compact_formula(
+    frame: pd.DataFrame,
+    cols: list[str] | None = None,
+    *,
+    decimals: int = 6,
+) -> dict:
+    """Fit one OLS equation on all rows for the compact feature set.
+
+    Returns raw-scale intercept/slopes (no standardization), the equation string,
+    and in-sample Spearman / clipped MAE of the frozen predictor.
+    """
+    if cols is None:
+        cols = compact_proxy_metrics(frame)
+    terms = design_matrix_terms(frame, cols)
+    x = design_matrix(frame, cols)
+    y = frame["mIoU"].to_numpy(dtype=float)
+    if x.shape[1] == 0 or len(frame) == 0:
+        raise RuntimeError("compact_formula_empty_design")
+    model = LinearRegression()
+    model.fit(x, y)
+    intercept = float(model.intercept_)
+    coefs = {
+        term: float(coef) for term, coef in zip(terms, model.coef_, strict=True)
+    }
+    pred = model.predict(x)
+    rho = _spearman_signed(pred, y)
+    mae = float(np.mean(np.abs(np.clip(pred, 0.0, 1.0) - y)))
+    parts = [f"{intercept:.{decimals}f}"]
+    for term, coef in coefs.items():
+        sign = "+" if coef >= 0 else "-"
+        parts.append(f"{sign} {abs(coef):.{decimals}f}*{term}")
+    equation = "y_hat = " + " ".join(parts)
+    return {
+        "metrics": list(cols),
+        "terms": terms,
+        "intercept": round(intercept, decimals),
+        "coefficients": {term: round(coef, decimals) for term, coef in coefs.items()},
+        "equation": equation,
+        "in_sample": {
+            "spearman": float(rho),
+            "mae": float(mae),
+            "n_rows": int(len(frame)),
+        },
+    }
 
 
 def leave_one_family_out(
