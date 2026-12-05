@@ -22,3 +22,10 @@ Historic entries stay. Set status to `solved` when the disagreement is gone.
 - A tight high edge saturates high-radius lining.
 - A low edge that is too wide flattens contrast.
 - A radius pack from another family can saturate the image.
+
+
+Dropping all five on continuous is not correct. Only the two ring edits should stay dropped.
+
+ring_label_shifts and ring_theta_split correct a K block that steps around from ring to ring. Continuous tunnels are fixed_order: the K block stays in the same place on every ring. Refusing those two keys matches the lining design.
+
+dark_lining_below, proud_residual_mm, and proud_radius_m are not layout keys. They drop dark points and proud points after the labels exist. Staggered and complex both run those filters. The continuous SAM stage simply never calls them, and its helpers folder has no copy of either filter. Banning them hides that gap. A proposal that sets them today would also do nothing, because the script ignores the numbers.

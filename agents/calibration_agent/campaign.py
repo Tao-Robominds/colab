@@ -43,6 +43,8 @@ from calibration_agent.sampler import (
 )
 from calibration_agent.close_plan import close_plan
 from calibration_agent.selection import (
+    audit_compact_level,
+    choose_level_formula,
     compact_beats_baselines,
     compact_proxy_metrics,
     fit_compact_formula,
@@ -421,6 +423,176 @@ def load_analysis_frame(root: Path) -> pd.DataFrame:
     return frame
 
 
+def apply_level_audit(root: Path) -> dict:
+    """Calibration-only absolute-level audit; replace formula only on keep rule."""
+    out_dir = Path(root) / "data" / "calibration"
+    frame = load_analysis_frame(root)
+    if len(frame) != 120:
+        raise RuntimeError(f"analysis_row_count:{len(frame)}")
+    compact = compact_proxy_metrics(frame)
+    audit = audit_compact_level(frame, compact)
+    # Paper LOFO compact numbers are the baseline to beat.
+    summary_path = out_dir / "proxy_selection.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    paper = (summary.get("paper_compare") or {}).get("compact") or {}
+    baseline_lofo = {
+        "spearman": float(paper.get("spearman", audit["candidates"]["pooled_ols"]["lofo"]["mean"]["spearman"])),
+        "mae": float(paper.get("mae", audit["candidates"]["pooled_ols"]["lofo"]["mean"]["mae"])),
+    }
+    choice = choose_level_formula(frame, audit, baseline_lofo=baseline_lofo)
+    residual = audit["candidates"]["pooled_ols"]["in_sample_residual"]
+    level_audit = {
+        "baseline_lofo": baseline_lofo,
+        "candidates": {
+            name: {
+                "lofo_mean": row["lofo"]["mean"],
+                "lofo_per_family": row["lofo"]["per_family"],
+            }
+            for name, row in audit["candidates"].items()
+        },
+        "in_sample_residual": residual,
+        "choice": {
+            "replaced": choice["replaced"],
+            "winner": choice["winner"],
+            "lofo": choice["lofo"],
+            "reason": choice["reason"],
+        },
+    }
+    if choice["replaced"] and choice["winner"] == "pooled_lad":
+        summary["formula_fit"] = choice["formula"]
+        coefs = choice["formula"]["coefficients"]
+        summary["formula_factored"] = {
+            "base_intercept": choice["formula"]["intercept"],
+            "base_sc_fill": coefs.get("sc_fill", 0.0),
+            "base_sc_edge": coefs.get("sc_edge", 0.0),
+            "ret_intercept": coefs.get("pq_ret", 0.0),
+            "ret_sc_fill": coefs.get("pq_ret*sc_fill", 0.0),
+            "ret_sc_edge": coefs.get("pq_ret*sc_edge", 0.0),
+        }
+    summary["level_audit"] = level_audit
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+    md_path = out_dir / "proxy_selection.md"
+    md = md_path.read_text(encoding="utf-8")
+    # Drop a previous residual-audit section if re-run.
+    marker = "\n## Residual audit (calibration only)\n"
+    if marker in md:
+        md = md.split(marker, 1)[0].rstrip() + "\n"
+    if choice["replaced"] and choice["winner"] == "pooled_lad":
+        formula = choice["formula"]
+        coefs = formula["coefficients"]
+        factored = summary["formula_factored"]
+
+        def _fmt_term(coef: float, name: str) -> str:
+            sign = "+" if coef >= 0 else "-"
+            return f"{sign} {abs(coef):.6f}*{name}"
+
+        factored_eq = (
+            f"({factored['base_intercept']:.6f} "
+            f"{_fmt_term(factored['base_sc_fill'], 'sc_fill')} "
+            f"{_fmt_term(factored['base_sc_edge'], 'sc_edge')}) "
+            f"+ pq_ret * ({factored['ret_intercept']:.6f} "
+            f"{_fmt_term(factored['ret_sc_fill'], 'sc_fill')} "
+            f"{_fmt_term(factored['ret_sc_edge'], 'sc_edge')})"
+        )
+        # Rebuild the published-formula block so MD matches JSON.
+        head, _, _ = md.partition("\n## Published compact formula\n")
+        status_idx = md.rfind("\n## Status\n")
+        status_block = md[status_idx:] if status_idx >= 0 else "\n## Status\n\nAccepted: compact is the selected proxy.\n"
+        published = "\n".join(
+            [
+                "## Published compact formula",
+                "",
+                "LAD (median / least absolute deviation) on all 120 rows, raw rates.",
+                "",
+                "Factored form (SC base + retention correction):",
+                "",
+                "```",
+                "y_hat = " + factored_eq,
+                "```",
+                "",
+                "Expanded form:",
+                "",
+                "```",
+                formula["equation"].replace("y_hat = ", "y_hat = ", 1)
+                if formula["equation"].startswith("y_hat = ")
+                else "y_hat = " + formula["equation"],
+                "```",
+                "",
+                (
+                    f"In-sample on the same 120 rows: Spearman ρ = "
+                    f"{formula['in_sample']['spearman']:.3f}, "
+                    f"clipped MAE = {formula['in_sample']['mae']:.3f}."
+                ),
+                "",
+            ]
+        )
+        # Keep comparison/status; status may already be in status_block.
+        before_status = head
+        if "\n## Status\n" in before_status:
+            before_status = before_status.split("\n## Status\n", 1)[0].rstrip() + "\n"
+        status_text = status_block.lstrip()
+        if not status_text.startswith("## Status"):
+            status_text = "## Status\n\nAccepted: compact is the selected proxy.\n"
+        md = (
+            before_status.rstrip()
+            + "\n\n"
+            + published.rstrip()
+            + "\n\n"
+            + status_text.rstrip()
+            + "\n"
+        )
+    lines = [
+        "",
+        "## Residual audit (calibration only)",
+        "",
+        "Fit and judged on the 120 calibration rows only. No deployment labels.",
+        "",
+        f"Baseline to beat (paper LOFO compact): Spearman {baseline_lofo['spearman']:.3f}, "
+        f"MAE {baseline_lofo['mae']:.3f}.",
+        "",
+        "| Candidate | LOFO Spearman | LOFO MAE | LOFO bias |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for name in ("pooled_ols", "pooled_lad", "family_ols"):
+        mean = audit["candidates"][name]["lofo"]["mean"]
+        lines.append(
+            f"| `{name}` | {mean['spearman']:.3f} | {mean['mae']:.3f} | {mean['bias']:.3f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "In-sample residual of the pooled OLS (pred − mIoU):",
+            "",
+            "| Family | n | bias | MAE |",
+            "| --- | ---: | ---: | ---: |",
+        ]
+    )
+    for fam in ("staggered", "continuous", "complex", "overall"):
+        row = residual[fam]
+        lines.append(
+            f"| {fam} | {row['n']} | {row['bias']:.3f} | {row['mae']:.3f} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"Keep rule: {choice['reason']}",
+            "",
+        ]
+    )
+    md_path.write_text(md.rstrip() + "\n" + "\n".join(lines), encoding="utf-8")
+    print(
+        f"level_audit:replaced={choice['replaced']}:winner={choice['winner']}",
+        flush=True,
+    )
+    return {
+        "summary_path": summary_path,
+        "md_path": md_path,
+        "choice": choice,
+        "level_audit": level_audit,
+    }
+
+
 def write_analysis(root: Path, *, rebuild: bool = True) -> dict:
     out_dir = Path(root) / "data" / "calibration"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -614,8 +786,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Skip sampling and write selection/LOFO from existing trials",
     )
+    parser.add_argument(
+        "--level-audit",
+        action="store_true",
+        help="Calibration-only absolute-level audit; replace formula only on keep rule",
+    )
     args = parser.parse_args(argv)
     root = args.root.resolve()
+    if args.level_audit:
+        apply_level_audit(root)
+        return 0
     families = tuple(args.family) if args.family else FAMILIES
     analysis = None
     if args.analyze_only:

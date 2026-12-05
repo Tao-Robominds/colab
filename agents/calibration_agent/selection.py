@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
-from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LinearRegression, QuantileRegressor
 
 from calibration_agent.metrics import PQ_METRICS, RATE_METRICS, SC_METRICS
 
@@ -210,13 +210,47 @@ def design_matrix(frame: pd.DataFrame, cols: list[str]) -> np.ndarray:
     return np.column_stack([base, *interactions])
 
 
+def _formula_from_model(
+    cols: list[str],
+    terms: list[str],
+    intercept: float,
+    coefs: dict[str, float],
+    pred: np.ndarray,
+    y: np.ndarray,
+    *,
+    decimals: int = 6,
+    model_name: str = "OLS with PQ×SC interactions",
+) -> dict:
+    parts = [f"{intercept:.{decimals}f}"]
+    for term, coef in coefs.items():
+        sign = "+" if coef >= 0 else "-"
+        parts.append(f"{sign} {abs(coef):.{decimals}f}*{term}")
+    clipped = np.clip(pred, 0.0, 1.0)
+    return {
+        "metrics": list(cols),
+        "model": model_name,
+        "terms": terms,
+        "intercept": round(float(intercept), decimals),
+        "coefficients": {
+            term: round(float(coef), decimals) for term, coef in coefs.items()
+        },
+        "equation": "y_hat = " + " ".join(parts),
+        "in_sample": {
+            "spearman": _spearman_signed(clipped, y),
+            "mae": float(np.mean(np.abs(clipped - y))),
+            "n_rows": int(len(y)),
+        },
+    }
+
+
 def fit_compact_formula(
     frame: pd.DataFrame,
     cols: list[str] | None = None,
     *,
     decimals: int = 6,
+    loss: str = "squared",
 ) -> dict:
-    """Fit one OLS equation on all rows for the compact feature set.
+    """Fit one equation on all rows for the compact feature set.
 
     Returns raw-scale intercept/slopes (no standardization), the equation string,
     and in-sample Spearman / clipped MAE of the frozen predictor.
@@ -228,31 +262,60 @@ def fit_compact_formula(
     y = frame["mIoU"].to_numpy(dtype=float)
     if x.shape[1] == 0 or len(frame) == 0:
         raise RuntimeError("compact_formula_empty_design")
-    model = LinearRegression()
-    model.fit(x, y)
+    if loss == "squared":
+        model = LinearRegression()
+        model.fit(x, y)
+        model_name = "OLS with PQ×SC interactions"
+    elif loss == "absolute":
+        model = QuantileRegressor(quantile=0.5, alpha=0.0, solver="highs")
+        model.fit(x, y)
+        model_name = "LAD with PQ×SC interactions"
+    else:
+        raise ValueError(f"unknown_loss:{loss}")
     intercept = float(model.intercept_)
     coefs = {
         term: float(coef) for term, coef in zip(terms, model.coef_, strict=True)
     }
     pred = model.predict(x)
-    rho = _spearman_signed(pred, y)
-    mae = float(np.mean(np.abs(np.clip(pred, 0.0, 1.0) - y)))
-    parts = [f"{intercept:.{decimals}f}"]
-    for term, coef in coefs.items():
-        sign = "+" if coef >= 0 else "-"
-        parts.append(f"{sign} {abs(coef):.{decimals}f}*{term}")
-    equation = "y_hat = " + " ".join(parts)
+    return _formula_from_model(
+        cols,
+        terms,
+        intercept,
+        coefs,
+        pred,
+        y,
+        decimals=decimals,
+        model_name=model_name,
+    )
+
+
+def _fit_predict(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_test: np.ndarray,
+    *,
+    loss: str = "squared",
+) -> np.ndarray:
+    if x_train.shape[1] == 0:
+        return np.full(len(x_test), float(np.mean(y_train)))
+    if loss == "squared":
+        model = LinearRegression()
+        model.fit(x_train, y_train)
+        return model.predict(x_test)
+    if loss == "absolute":
+        # Median regression = least absolute deviation.
+        model = QuantileRegressor(quantile=0.5, alpha=0.0, solver="highs")
+        model.fit(x_train, y_train)
+        return model.predict(x_test)
+    raise ValueError(f"unknown_loss:{loss}")
+
+
+def _clip_scores(pred: np.ndarray, y: np.ndarray) -> dict[str, float]:
+    clipped = np.clip(pred, 0.0, 1.0)
     return {
-        "metrics": list(cols),
-        "terms": terms,
-        "intercept": round(intercept, decimals),
-        "coefficients": {term: round(coef, decimals) for term, coef in coefs.items()},
-        "equation": equation,
-        "in_sample": {
-            "spearman": float(rho),
-            "mae": float(mae),
-            "n_rows": int(len(frame)),
-        },
+        "spearman": _spearman_signed(clipped, y),
+        "mae": float(np.mean(np.abs(clipped - y))),
+        "bias": float(np.mean(clipped - y)),
     }
 
 
@@ -271,16 +334,233 @@ def leave_one_family_out(
         for name, cols in sets.items():
             x_train = design_matrix(train, cols)
             x_test = design_matrix(test, cols)
-            if x_train.shape[1] == 0:
-                pred = np.full(len(test), float(y_train.mean()))
-            else:
-                model = LinearRegression()
-                model.fit(x_train, y_train)
-                pred = model.predict(x_test)
-            rho = _spearman_signed(pred, y_test)
-            mae = float(np.mean(np.abs(np.clip(pred, 0.0, 1.0) - y_test)))
-            scores[name][held] = {"spearman": rho, "mae": mae}
+            pred = _fit_predict(x_train, y_train, x_test, loss="squared")
+            row = _clip_scores(pred, y_test)
+            scores[name][held] = {
+                "spearman": row["spearman"],
+                "mae": row["mae"],
+            }
     return scores
+
+
+def fit_family_formulas(
+    frame: pd.DataFrame,
+    cols: list[str] | None = None,
+    *,
+    decimals: int = 6,
+) -> dict[str, dict]:
+    """One interaction OLS per family. Family is known at score time."""
+    if cols is None:
+        cols = compact_proxy_metrics(frame)
+    out: dict[str, dict] = {}
+    for family, sub in frame.groupby("family"):
+        out[str(family)] = fit_compact_formula(sub, cols, decimals=decimals)
+    return out
+
+
+def predict_family_formula(
+    features: dict[str, float],
+    family: str,
+    family_fits: dict[str, dict],
+) -> float:
+    """Score features with the frozen family formula. Does not read mIoU."""
+    key = (family or "").strip().lower()
+    if key not in family_fits:
+        raise KeyError(f"family_formula_missing:{family}")
+    fit = family_fits[key]
+    y = float(fit["intercept"])
+    for term, coef in (fit.get("coefficients") or {}).items():
+        if "*" in term:
+            left, right = term.split("*", 1)
+            value = float(features[left]) * float(features[right])
+        else:
+            value = float(features[term])
+        y += float(coef) * value
+    return float(np.clip(y, 0.0, 1.0))
+
+
+def lofo_compact_candidate(
+    frame: pd.DataFrame,
+    cols: list[str],
+    *,
+    loss: str = "squared",
+) -> dict[str, dict[str, float]]:
+    """Leave-one-family-out scores for one compact design and loss."""
+    families = sorted(frame["family"].unique())
+    per_family: dict[str, dict[str, float]] = {}
+    for held in families:
+        train = frame[frame["family"] != held]
+        test = frame[frame["family"] == held]
+        pred = _fit_predict(
+            design_matrix(train, cols),
+            train["mIoU"].to_numpy(dtype=float),
+            design_matrix(test, cols),
+            loss=loss,
+        )
+        per_family[str(held)] = _clip_scores(
+            pred, test["mIoU"].to_numpy(dtype=float)
+        )
+    rhos = [row["spearman"] for row in per_family.values()]
+    maes = [row["mae"] for row in per_family.values()]
+    biases = [row["bias"] for row in per_family.values()]
+    return {
+        "per_family": per_family,
+        "mean": {
+            "spearman": float(np.mean(rhos)) if rhos else 0.0,
+            "mae": float(np.mean(maes)) if maes else 0.0,
+            "bias": float(np.mean(biases)) if biases else 0.0,
+        },
+    }
+
+
+def lofo_family_specific(
+    frame: pd.DataFrame,
+    cols: list[str],
+) -> dict[str, dict[str, float]]:
+    """LOFO for per-family models.
+
+    Held-out family F has no own training rows, so F is scored with the pooled
+    interaction OLS trained on the other families. Family-specific fits are
+    still reported in-sample via fit_family_formulas.
+    """
+    return lofo_compact_candidate(frame, cols, loss="squared")
+
+
+def residual_by_family(
+    frame: pd.DataFrame,
+    cols: list[str],
+    *,
+    loss: str = "squared",
+) -> dict[str, dict[str, float]]:
+    """In-sample clipped residual summary after one fit on all rows."""
+    x = design_matrix(frame, cols)
+    y = frame["mIoU"].to_numpy(dtype=float)
+    pred = _fit_predict(x, y, x, loss=loss)
+    clipped = np.clip(pred, 0.0, 1.0)
+    out: dict[str, dict[str, float]] = {}
+    for family, sub in frame.assign(_pred=clipped).groupby("family"):
+        resid = sub["_pred"].to_numpy(dtype=float) - sub["mIoU"].to_numpy(
+            dtype=float
+        )
+        out[str(family)] = {
+            "n": int(len(sub)),
+            "bias": float(np.mean(resid)),
+            "mae": float(np.mean(np.abs(resid))),
+        }
+    overall = clipped - y
+    out["overall"] = {
+        "n": int(len(frame)),
+        "bias": float(np.mean(overall)),
+        "mae": float(np.mean(np.abs(overall))),
+    }
+    return out
+
+
+def audit_compact_level(
+    frame: pd.DataFrame,
+    cols: list[str] | None = None,
+) -> dict:
+    """Compare pooled OLS, pooled LAD, and family-specific interaction fits."""
+    if cols is None:
+        cols = compact_proxy_metrics(frame)
+    pooled = lofo_compact_candidate(frame, cols, loss="squared")
+    lad = lofo_compact_candidate(frame, cols, loss="absolute")
+    family = lofo_family_specific(frame, cols)
+    family_fits = fit_family_formulas(frame, cols)
+    return {
+        "metrics": list(cols),
+        "candidates": {
+            "pooled_ols": {
+                "lofo": pooled,
+                "in_sample_residual": residual_by_family(
+                    frame, cols, loss="squared"
+                ),
+                "formula": fit_compact_formula(frame, cols),
+            },
+            "pooled_lad": {
+                "lofo": lad,
+                "in_sample_residual": residual_by_family(
+                    frame, cols, loss="absolute"
+                ),
+            },
+            "family_ols": {
+                "lofo": family,
+                "formulas": family_fits,
+                "note": (
+                    "LOFO for a held-out family uses the pooled OLS on the other "
+                    "families; family formulas are for in-family scoring only."
+                ),
+            },
+        },
+    }
+
+
+def should_replace_formula(
+    baseline: dict[str, float],
+    candidate: dict[str, float],
+    *,
+    spearman_eps: float = 1e-12,
+    mae_eps: float = 1e-12,
+) -> bool:
+    """Keep rule: replace only if MAE falls and Spearman does not fall."""
+    if float(candidate["mae"]) + mae_eps >= float(baseline["mae"]):
+        return False
+    if float(candidate["spearman"]) + spearman_eps < float(baseline["spearman"]):
+        return False
+    return True
+
+
+def choose_level_formula(
+    frame: pd.DataFrame,
+    audit: dict,
+    *,
+    baseline_lofo: dict[str, float] | None = None,
+) -> dict:
+    """Pick a replacement formula from the level audit, or keep pooled OLS."""
+    cols = list(audit["metrics"])
+    pooled = audit["candidates"]["pooled_ols"]
+    baseline = dict(baseline_lofo or pooled["lofo"]["mean"])
+    best_name = "pooled_ols"
+    best_mean = pooled["lofo"]["mean"]
+    best_formula = pooled["formula"]
+    lad_mean = audit["candidates"]["pooled_lad"]["lofo"]["mean"]
+    if should_replace_formula(baseline, lad_mean) and should_replace_formula(
+        best_mean, lad_mean
+    ):
+        best_name = "pooled_lad"
+        best_mean = lad_mean
+        best_formula = fit_compact_formula(frame, cols, loss="absolute")
+    family_mean = audit["candidates"]["family_ols"]["lofo"]["mean"]
+    # Family LOFO equals pooled LOFO by construction for the held-out family.
+    if should_replace_formula(baseline, family_mean) and should_replace_formula(
+        best_mean, family_mean
+    ):
+        best_name = "family_ols"
+        best_mean = family_mean
+        best_formula = {
+            "metrics": cols,
+            "model": "per-family OLS with PQ×SC interactions",
+            "formulas": audit["candidates"]["family_ols"]["formulas"],
+        }
+    replaced = best_name != "pooled_ols"
+    if not replaced:
+        return {
+            "replaced": False,
+            "winner": "pooled_ols",
+            "formula": pooled["formula"],
+            "lofo": pooled["lofo"]["mean"],
+            "reason": (
+                "No candidate improved LOFO clipped MAE without losing Spearman; "
+                "kept published pooled OLS."
+            ),
+        }
+    return {
+        "replaced": True,
+        "winner": best_name,
+        "formula": best_formula,
+        "lofo": best_mean,
+        "reason": f"Selected {best_name} by LOFO keep rule.",
+    }
 
 
 def mean_lofo_scores(

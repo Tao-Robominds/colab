@@ -424,7 +424,10 @@ def run_full_pipeline(
     subset_id: str,
     *,
     family: str | None = None,
+    through_stage: int = 6,
 ) -> Path:
+    if not 1 <= int(through_stage) <= 6:
+        raise ValueError(f"through_stage_invalid:{through_stage}")
     dest = tune_root / arm_name
     if dest.exists():
         shutil.rmtree(dest)
@@ -440,6 +443,8 @@ def run_full_pipeline(
         "-u",
         str(case_root / "run_stages.py"),
         arm_name,
+        "--through-stage",
+        str(int(through_stage)),
         "--out-root",
         str(tune_root),
         "--input",
@@ -482,9 +487,16 @@ def replay_pipeline(
     start_stage: int,
     *,
     family: str | None = None,
+    through_stage: int = 6,
 ) -> Path:
     if not 2 <= start_stage <= 6:
         raise ValueError(f"replay_start_invalid:{start_stage}")
+    if not 1 <= int(through_stage) <= 6:
+        raise ValueError(f"through_stage_invalid:{through_stage}")
+    if int(start_stage) > int(through_stage):
+        raise ValueError(
+            f"replay_stage_order:{start_stage}:{through_stage}"
+        )
     source_dir = tune_root / source_arm
     if not source_dir.is_dir():
         raise FileNotFoundError(f"replay_source_missing:{source_arm}")
@@ -503,6 +515,6 @@ def replay_pipeline(
         scan_path,
         subset_id,
         start_stage,
-        6,
+        int(through_stage),
         family=family,
     )
