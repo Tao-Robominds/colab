@@ -9,7 +9,7 @@ from prior_agent.runner import parse_performance, run_full_pipeline
 
 DONORS = {
     "1-1": {"family": "staggered", "mIoU": 0.922},
-    "3-1": {"family": "continuous", "mIoU": 0.880},
+    "3-1": {"family": "continuous", "mIoU": 0.902},
     "5-1": {"family": "complex", "mIoU": 0.869},
 }
 
@@ -20,6 +20,7 @@ PACK_REL = {
     ),
     "continuous": (
         "data/development/3-1/grok/tune/params/"
+        "replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_"
         "replay_crop_taper_800_on_replay_k_height_860_on_"
         "replay_k_height_840_on_replay_template_scale_1p02_on_best"
     ),
@@ -181,7 +182,8 @@ def _class_cols(families: set[str]) -> list[str]:
 
 
 def collect_rows(root: Path, results: list[dict]) -> list[dict]:
-    rows = []
+    """Build scoreboard rows. Current results override stored deployment scores."""
+    rows: list[dict] = []
     for subset_id, info in DONORS.items():
         row = {
             "subset": subset_id,
@@ -198,16 +200,28 @@ def collect_rows(root: Path, results: list[dict]) -> list[dict]:
             row["mIoU"] = metrics["mIoU"]
             row["classes"] = metrics.get("classes") or {}
         rows.append(row)
+
+    by_subset: dict[str, dict] = {}
+    for subset_id in APPLY_ORDER:
+        if not is_done(root, subset_id):
+            continue
+        metrics = parse_performance(performance_path(root, subset_id))
+        by_subset[subset_id] = {
+            "subset": subset_id,
+            "family": family_for_subset(subset_id),
+            "status": "stored",
+            "mIoU": metrics["mIoU"],
+            "classes": metrics.get("classes") or {},
+        }
     for entry in results:
-        rows.append(
-            {
-                "subset": entry["subset"],
-                "family": entry["family"],
-                "status": entry["status"],
-                "mIoU": entry["mIoU"],
-                "classes": entry.get("classes") or {},
-            }
-        )
+        by_subset[str(entry["subset"])] = {
+            "subset": entry["subset"],
+            "family": entry["family"],
+            "status": entry["status"],
+            "mIoU": entry["mIoU"],
+            "classes": entry.get("classes") or {},
+        }
+    rows.extend(by_subset.values())
     rows.sort(
         key=lambda row: (
             int(str(row["subset"]).split("-")[0]),

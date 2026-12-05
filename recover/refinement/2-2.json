@@ -1,0 +1,229 @@
+{
+  "subset": "2-2",
+  "family": "staggered",
+  "kept": [
+    {
+      "arm": "baseline",
+      "parent": null,
+      "overrides": {},
+      "proxy": 0.8949066666043737,
+      "parent_proxy": null,
+      "action": "baseline",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/baseline",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_retain_dark1400_proud7",
+      "parent": "baseline",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1400,
+          "proud_residual_mm": 7.0
+        }
+      },
+      "proxy": 0.9004626188083154,
+      "parent_proxy": 0.8949066666043737,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_retain_dark1400_proud7",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_widen_mask_2p69_2p80",
+      "parent": "fill_retain_dark1400_proud7",
+      "overrides": {
+        "parameters_denoising.json": {
+          "mask_r_low": 2.69,
+          "mask_r_high": 2.8
+        }
+      },
+      "proxy": 0.9156115428702336,
+      "parent_proxy": 0.9004626188083154,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_widen_mask_2p69_2p80",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_extend_dark_m1420",
+      "parent": "fill_widen_mask_2p69_2p80",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1420
+        }
+      },
+      "proxy": 0.9171190353454244,
+      "parent_proxy": 0.9156115428702336,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_extend_dark_m1420",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_retain_dark1440_proud8",
+      "parent": "fill_extend_dark_m1420",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1440,
+          "proud_residual_mm": 8.0
+        }
+      },
+      "proxy": 0.9195978948648584,
+      "parent_proxy": 0.9171190353454244,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_retain_dark1440_proud8",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_proud_residual_9mm",
+      "parent": "fill_retain_dark1440_proud8",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_residual_mm": 9.0
+        }
+      },
+      "proxy": 0.9211440114302358,
+      "parent_proxy": 0.9195978948648584,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_proud_residual_9mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_dark_m1460_proud10",
+      "parent": "fill_proud_residual_9mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1460,
+          "proud_residual_mm": 10.0
+        }
+      },
+      "proxy": 0.9228515421038553,
+      "parent_proxy": 0.9211440114302358,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_dark_m1460_proud10",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_dark_m1480_proud11",
+      "parent": "fill_dark_m1460_proud10",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1480,
+          "proud_residual_mm": 11.0
+        }
+      },
+      "proxy": 0.9243371283786417,
+      "parent_proxy": 0.9228515421038553,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_dark_m1480_proud11",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_deep_dark_m1500_proud12",
+      "parent": "fill_dark_m1480_proud11",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1500,
+          "proud_residual_mm": 12.0
+        }
+      },
+      "proxy": 0.9255321692585922,
+      "parent_proxy": 0.9243371283786417,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_deep_dark_m1500_proud12",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "fill_deep_dark_m1520_proud13",
+      "parent": "fill_deep_dark_m1500_proud12",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1520,
+          "proud_residual_mm": 13.0
+        }
+      },
+      "proxy": 0.9266338205473453,
+      "parent_proxy": 0.9255321692585922,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-2/params/fill_deep_dark_m1520_proud13",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    }
+  ]
+}

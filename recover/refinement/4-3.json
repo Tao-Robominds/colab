@@ -1,0 +1,24 @@
+{
+  "subset": "4-3",
+  "family": "complex",
+  "kept": [
+    {
+      "arm": "baseline",
+      "parent": null,
+      "overrides": {},
+      "proxy": 0.7443692290388593,
+      "parent_proxy": null,
+      "action": "baseline",
+      "family": "complex",
+      "params": "recover/refinement/4-3/params/baseline",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    }
+  ]
+}

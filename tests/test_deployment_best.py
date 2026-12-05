@@ -134,6 +134,44 @@ class ResumeTests(unittest.TestCase):
             self.assertIn("0.922", text)
             self.assertIn("0.801", text)
 
+    def test_write_scoreboard_keeps_stored_other_families(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stored = (
+                root
+                / "data"
+                / "deployment"
+                / "1-2"
+                / "evaluation"
+                / "performance.md"
+            )
+            stored.parent.mkdir(parents=True)
+            stored.write_text(
+                "# Performance Metrics\n\n"
+                "Mean IoU (mIoU): 0.875\n\n"
+                "## Per-class IoU\n"
+                "- Background: 0.900\n"
+                "- K-block: 0.800\n",
+                encoding="utf-8",
+            )
+            path = write_scoreboard(
+                root,
+                [
+                    {
+                        "subset": "3-7",
+                        "family": "continuous",
+                        "status": "ran",
+                        "mIoU": 0.801,
+                        "classes": {"K-block": 0.7, "Background": 0.8},
+                    }
+                ],
+            )
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("`1-2`", text)
+            self.assertIn("0.875", text)
+            self.assertIn("`3-7`", text)
+            self.assertIn("0.801", text)
+
 
 if __name__ == "__main__":
     unittest.main()

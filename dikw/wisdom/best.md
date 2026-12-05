@@ -45,8 +45,8 @@ The best is the parent. A best never falls.
 - case: continuous
 - pack: `configs/families/continuous`
 - floor: 0.850
-- best: 0.880
-- arm: `data/development/3-1/grok/tune/replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
+- best: 0.902
+- arm: `data/development/3-1/grok/tune/replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
 
 ### Gain
 
@@ -55,6 +55,8 @@ The best is the parent. A best never falls.
 - 0.872 -> 0.874 | K_height=840.0 | K height micro-step above 823.8 for residual K FN. | arm=`replay_k_height_840_on_replay_template_scale_1p02_on_best`
 - 0.874 -> 0.879 | K_height=860.0 | K height step above 840 on the current parent. | arm=`replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
 - 0.879 -> 0.880 | crop_taper_mm=800 | Increase crop taper on the current parent. | arm=`replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
+- 0.880 -> 0.896 | proud_radius_m=0.1; proud_residual_mm=4.0 | Stage-5 proud lining drop; continuous finds its own residual. | arm=`replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
+- 0.896 -> 0.902 | proud_radius_m=0.1; proud_residual_mm=6.0 | Stage-5 proud lining drop residual 6mm at radius 0.10. | arm=`replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best`
 
 ### Pain
 

@@ -31,6 +31,8 @@ from matplotlib.path import Path
 
 from helpers import family_io
 from helpers import continuous_blocks as block_geometry
+from helpers.proud_lining import drop_proud_lining
+from helpers.dark_lining import drop_dark_lining
 
 tunnel_id = sys.argv[1]
 
@@ -684,6 +686,32 @@ def project_back_to_point_cloud(segmented_map, instance_map, pixel_to_point, df)
 
     return df_copy
 updated_df = project_back_to_point_cloud(result_image, fix_ring, pixel_to_point, df_point_cloud)
+proud_residual_mm = float(config.get("proud_residual_mm", 0.0))
+proud_radius_m = float(config.get("proud_radius_m", 0.10))
+if proud_residual_mm > 0.0:
+    labels_before = updated_df["pred"].to_numpy()
+    updated_df["pred"] = drop_proud_lining(
+        updated_df["h"].to_numpy(),
+        updated_df["theta"].to_numpy(),
+        updated_df["r"].to_numpy(),
+        labels_before,
+        proud_radius_m,
+        proud_residual_mm / 1000.0,
+    )
+    dropped = int(((labels_before >= 1) & (labels_before <= 6) & (updated_df["pred"].to_numpy() == 0)).sum())
+    print(
+        f"proud lining drop: radius_m={proud_radius_m}, residual_mm={proud_residual_mm}, dropped={dropped}"
+    )
+dark_lining_below = config.get("dark_lining_below")
+if dark_lining_below is not None:
+    labels_before = updated_df["pred"].to_numpy()
+    updated_df["pred"] = drop_dark_lining(
+        labels_before,
+        updated_df["intensity"].to_numpy(),
+        below=float(dark_lining_below),
+    )
+    dropped = int(((labels_before >= 1) & (labels_before <= 6) & (updated_df["pred"].to_numpy() == 0)).sum())
+    print(f"dark lining drop: below={float(dark_lining_below)} dropped={dropped}")
 updated_df.head()
 updated_df.to_csv(paths["final_csv"],index=False)
 df_pred = pd.DataFrame()

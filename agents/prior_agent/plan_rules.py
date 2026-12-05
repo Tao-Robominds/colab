@@ -32,14 +32,11 @@ FAMILY_FOR_TUNNEL = {
     "sample": "sample",
 }
 
-# SAM keys continuous/5_sam.py does not apply.
+# Layout keys continuous/5_sam.py does not apply (fixed_order K).
 CONTINUOUS_UNSUPPORTED_SAM = frozenset(
     {
-        "dark_lining_below",
         "ring_label_shifts",
         "ring_theta_split",
-        "proud_residual_mm",
-        "proud_radius_m",
     }
 )
 

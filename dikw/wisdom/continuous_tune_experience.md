@@ -62,3 +62,20 @@ Intervention: overrides `{"parameters_sam.json": {"K_height": 860.0}}`.
 Rationale: K height step above 840 on the current parent.
 Applicability: Development ground truth on this scan.
 Falsifier: Mean IoU does not rise above the parent.
+## replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best
+
+Mean IoU: **0.902**.
+Class IoUs: {"A1-block": 0.929, "A2-block": 0.826, "A3-block": 0.941, "B1-block": 0.93, "B2-block": 0.948, "Background": 0.881, "K-block": 0.858}.
+Intervention: overrides `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 6.0}}`.
+Rationale: Stage-5 proud lining drop residual 6mm at radius 0.10.
+Applicability: Development ground truth on this scan.
+Falsifier: Mean IoU does not rise above the parent.
+
+## replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best
+
+Mean IoU: **0.896**.
+Class IoUs: {"A1-block": 0.925, "A2-block": 0.824, "A3-block": 0.935, "B1-block": 0.923, "B2-block": 0.943, "Background": 0.872, "K-block": 0.852}.
+Intervention: overrides `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 4.0}}`.
+Rationale: Stage-5 proud lining drop; continuous finds its own residual.
+Applicability: Development ground truth on this scan.
+Falsifier: Mean IoU does not rise above the parent.

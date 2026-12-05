@@ -1,0 +1,390 @@
+{
+  "python": "3.12",
+  "requirements": "requirements.txt",
+  "scans": "data/scans",
+  "sam_checkpoint": "sam4tun/segment-anything/sam_vit_h_4b8939.pth",
+  "donors": {
+    "1-1": {
+      "family": "staggered",
+      "mIoU": 0.922
+    },
+    "3-1": {
+      "family": "continuous",
+      "mIoU": 0.902
+    },
+    "5-1": {
+      "family": "complex",
+      "mIoU": 0.869
+    }
+  },
+  "pack_rel": {
+    "staggered": "data/development/1-1/gemini-3.5-flash/tune/params/replay_angle_7p55_on_best_dark_m1380",
+    "continuous": "data/development/3-1/grok/tune/params/replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+    "complex": "data/development/5-1/grok/tune/params/replay_proud_r010_6mm_on_parent_band_3p72_3p85"
+  },
+  "entries": [
+    {
+      "kind": "development",
+      "family": "staggered",
+      "role": "gain",
+      "arm": "full_sol_pack_mask270_279",
+      "mIoU": null,
+      "source": "data/development/1-1/gemini-3.5-flash/tune/params/full_sol_pack_mask270_279",
+      "recover": "recover/development/staggered/full_sol_pack_mask270_279",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "staggered",
+      "role": "gain",
+      "arm": "replay_dark_m1380_on_sol_pack_mask270_279",
+      "mIoU": null,
+      "source": "data/development/1-1/gemini-3.5-flash/tune/params/replay_dark_m1380_on_sol_pack_mask270_279",
+      "recover": "recover/development/staggered/replay_dark_m1380_on_sol_pack_mask270_279",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "staggered",
+      "role": "tip",
+      "arm": "replay_angle_7p55_on_best_dark_m1380",
+      "mIoU": 0.922,
+      "source": "data/development/1-1/gemini-3.5-flash/tune/params/replay_angle_7p55_on_best_dark_m1380",
+      "recover": "recover/development/staggered/replay_angle_7p55_on_best_dark_m1380",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "complex",
+      "role": "gain",
+      "arm": "parent_band_3p72_3p85",
+      "mIoU": null,
+      "source": "data/development/5-1/grok/tune/params/parent_band_3p72_3p85",
+      "recover": "recover/development/complex/parent_band_3p72_3p85",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "complex",
+      "role": "tip",
+      "arm": "replay_proud_r010_6mm_on_parent_band_3p72_3p85",
+      "mIoU": 0.869,
+      "source": "data/development/5-1/grok/tune/params/replay_proud_r010_6mm_on_parent_band_3p72_3p85",
+      "recover": "recover/development/complex/replay_proud_r010_6mm_on_parent_band_3p72_3p85",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "continuous",
+      "role": "gain",
+      "arm": "replay_mirror_off_from_baseline",
+      "mIoU": null,
+      "source": "data/development/3-1/grok/tune/params/replay_mirror_off_from_baseline",
+      "recover": "recover/development/continuous/replay_mirror_off_from_baseline",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "continuous",
+      "role": "gain",
+      "arm": "replay_template_scale_1p02_on_best",
+      "mIoU": null,
+      "source": "data/development/3-1/grok/tune/params/replay_template_scale_1p02_on_best",
+      "recover": "recover/development/continuous/replay_template_scale_1p02_on_best",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "continuous",
+      "role": "gain",
+      "arm": "replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "mIoU": null,
+      "source": "data/development/3-1/grok/tune/params/replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "recover": "recover/development/continuous/replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "continuous",
+      "role": "gain",
+      "arm": "replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "mIoU": null,
+      "source": "data/development/3-1/grok/tune/params/replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "recover": "recover/development/continuous/replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "continuous",
+      "role": "gain",
+      "arm": "replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "mIoU": null,
+      "source": "data/development/3-1/grok/tune/params/replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "recover": "recover/development/continuous/replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "continuous",
+      "role": "gain",
+      "arm": "replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "mIoU": null,
+      "source": "data/development/3-1/grok/tune/params/replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "recover": "recover/development/continuous/replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "development",
+      "family": "continuous",
+      "role": "tip",
+      "arm": "replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "mIoU": 0.902,
+      "source": "data/development/3-1/grok/tune/params/replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "recover": "recover/development/continuous/replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "deployment",
+      "family": "staggered",
+      "role": "tip",
+      "arm": "replay_angle_7p55_on_best_dark_m1380",
+      "donor": "1-1",
+      "mIoU": 0.922,
+      "source": "data/development/1-1/gemini-3.5-flash/tune/params/replay_angle_7p55_on_best_dark_m1380",
+      "recover": "recover/deployment/staggered/replay_angle_7p55_on_best_dark_m1380",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "deployment",
+      "family": "continuous",
+      "role": "tip",
+      "arm": "replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "donor": "3-1",
+      "mIoU": 0.902,
+      "source": "data/development/3-1/grok/tune/params/replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "recover": "recover/deployment/continuous/replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "deployment",
+      "family": "complex",
+      "role": "tip",
+      "arm": "replay_proud_r010_6mm_on_parent_band_3p72_3p85",
+      "donor": "5-1",
+      "mIoU": 0.869,
+      "source": "data/development/5-1/grok/tune/params/replay_proud_r010_6mm_on_parent_band_3p72_3p85",
+      "recover": "recover/deployment/complex/replay_proud_r010_6mm_on_parent_band_3p72_3p85",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "kind": "calibration",
+      "family": "staggered",
+      "arms": 41,
+      "source": "data/calibration/staggered/trials.jsonl",
+      "recover": "recover/calibration/staggered.jsonl"
+    },
+    {
+      "kind": "calibration",
+      "family": "complex",
+      "arms": 41,
+      "source": "data/calibration/complex/trials.jsonl",
+      "recover": "recover/calibration/complex.jsonl"
+    },
+    {
+      "kind": "calibration",
+      "family": "continuous",
+      "arms": 41,
+      "source": "data/calibration/continuous/trials.jsonl",
+      "recover": "recover/calibration/continuous.jsonl"
+    },
+    {
+      "kind": "refinement",
+      "subset": "1-3",
+      "family": "staggered",
+      "kept_arms": 15,
+      "recover": "recover/refinement/1-3.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "1-4",
+      "family": "staggered",
+      "kept_arms": 22,
+      "recover": "recover/refinement/1-4.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "1-5",
+      "family": "staggered",
+      "kept_arms": 18,
+      "recover": "recover/refinement/1-5.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "2-2",
+      "family": "staggered",
+      "kept_arms": 10,
+      "recover": "recover/refinement/2-2.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "2-5",
+      "family": "staggered",
+      "kept_arms": 2,
+      "recover": "recover/refinement/2-5.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "3-2",
+      "family": "continuous",
+      "kept_arms": 8,
+      "recover": "recover/refinement/3-2.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "3-4",
+      "family": "continuous",
+      "kept_arms": 10,
+      "recover": "recover/refinement/3-4.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "3-5",
+      "family": "continuous",
+      "kept_arms": 25,
+      "recover": "recover/refinement/3-5.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "3-8",
+      "family": "continuous",
+      "kept_arms": 19,
+      "recover": "recover/refinement/3-8.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "4-1",
+      "family": "complex",
+      "kept_arms": 1,
+      "recover": "recover/refinement/4-1.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "4-3",
+      "family": "complex",
+      "kept_arms": 1,
+      "recover": "recover/refinement/4-3.json"
+    },
+    {
+      "kind": "refinement",
+      "subset": "5-4",
+      "family": "complex",
+      "kept_arms": 1,
+      "recover": "recover/refinement/5-4.json"
+    }
+  ]
+}

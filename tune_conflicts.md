@@ -23,9 +23,39 @@ Historic entries stay. Set status to `solved` when the disagreement is gone.
 - A low edge that is too wide flattens contrast.
 - A radius pack from another family can saturate the image.
 
+## continuous_sam_key_ban
 
-Dropping all five on continuous is not correct. Only the two ring edits should stay dropped.
+- status: solved
+- inconsistency: `CONTINUOUS_UNSUPPORTED_SAM` used to refuse five keys on continuous: `dark_lining_below`, `ring_label_shifts`, `ring_theta_split`, `proud_residual_mm`, `proud_radius_m`.
 
-ring_label_shifts and ring_theta_split correct a K block that steps around from ring to ring. Continuous tunnels are fixed_order: the K block stays in the same place on every ring. Refusing those two keys matches the lining design.
+### What it is trying to do
 
-dark_lining_below, proud_residual_mm, and proud_radius_m are not layout keys. They drop dark points and proud points after the labels exist. Staggered and complex both run those filters. The continuous SAM stage simply never calls them, and its helpers folder has no copy of either filter. Banning them hides that gap. A proposal that sets them today would also do nothing, because the script ignores the numbers.
+- `ring_label_shifts` and `ring_theta_split` correct a K block that steps from ring to ring.
+- Continuous tunnels are `fixed_order`: K stays in the same place on every ring.
+- Refusing those two keys matches that lining design.
+
+### Where it stops making sense
+
+- `dark_lining_below`, `proud_residual_mm`, and `proud_radius_m` are not layout keys. They drop dark points and proud points after labels exist.
+- Staggered and complex both run those filters.
+- The continuous SAM stage never called them, and its helpers folder had no copy of either filter.
+- Banning all five hid that gap.
+
+## proxy_rise_not_miou_rise
+
+- status: open
+- inconsistency: A kept compact-proxy rise on a deployment subset does not raise ground-truth mIoU.
+
+### What it is trying to do
+
+- Raise the compact proxy without labels, then score the tip with stage 6.
+- Replace deployment only when stage-6 mIoU is strictly higher.
+
+### Where it stops making sense
+
+- Proxy and mIoU can move in opposite directions.
+- Continuous 3-2 / 3-4 / 3-5 / 3-8 kept proxy ladders that did not beat deployment mIoU.
+- 3-2 proxy 0.804->0.839 mIoU 0.683->0.664
+- 3-4 proxy 0.608->0.642 mIoU 0.647->0.646
+- 3-5 proxy 0.535->0.688 mIoU 0.627->0.615
+- 3-8 proxy 0.640->0.748 mIoU 0.751->0.693

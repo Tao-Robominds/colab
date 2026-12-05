@@ -364,6 +364,94 @@ def propose_tries(
         specs = [
             {
                 "action": "replay",
+                "name": f"replay_dark_m1200_on_{tag}",
+                "overrides": {"parameters_sam.json": {"dark_lining_below": -1200}},
+                "rationale": "Stage-5 dark lining drop; continuous finds its own threshold.",
+                "mechanism": "dark",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_dark_m1380_on_{tag}",
+                "overrides": {"parameters_sam.json": {"dark_lining_below": -1380}},
+                "rationale": "Stage-5 dark lining drop one step below -1200.",
+                "mechanism": "dark",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_dark_m1500_on_{tag}",
+                "overrides": {"parameters_sam.json": {"dark_lining_below": -1500}},
+                "rationale": "Stage-5 dark lining drop one step below -1380.",
+                "mechanism": "dark",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_dark_m1600_on_{tag}",
+                "overrides": {"parameters_sam.json": {"dark_lining_below": -1600}},
+                "rationale": "Stage-5 dark lining drop one step below -1500.",
+                "mechanism": "dark",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_proud_r010_4mm_on_{tag}",
+                "overrides": {
+                    "parameters_sam.json": {
+                        "proud_radius_m": 0.10,
+                        "proud_residual_mm": 4.0,
+                    }
+                },
+                "rationale": "Stage-5 proud lining drop; continuous finds its own residual.",
+                "mechanism": "proud_residual",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_proud_r010_6mm_on_{tag}",
+                "overrides": {
+                    "parameters_sam.json": {
+                        "proud_radius_m": 0.10,
+                        "proud_residual_mm": 6.0,
+                    }
+                },
+                "rationale": "Stage-5 proud lining drop residual 6mm at radius 0.10.",
+                "mechanism": "proud_residual",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_proud_r010_8mm_on_{tag}",
+                "overrides": {
+                    "parameters_sam.json": {
+                        "proud_radius_m": 0.10,
+                        "proud_residual_mm": 8.0,
+                    }
+                },
+                "rationale": "Stage-5 proud lining drop residual 8mm at radius 0.10.",
+                "mechanism": "proud_residual",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_proud_r008_6mm_on_{tag}",
+                "overrides": {
+                    "parameters_sam.json": {
+                        "proud_radius_m": 0.08,
+                        "proud_residual_mm": 6.0,
+                    }
+                },
+                "rationale": "Stage-5 proud lining drop radius 0.08 at residual 6mm.",
+                "mechanism": "proud_radius",
+            },
+            {
+                "action": "replay",
+                "name": f"replay_proud_r012_6mm_on_{tag}",
+                "overrides": {
+                    "parameters_sam.json": {
+                        "proud_radius_m": 0.12,
+                        "proud_residual_mm": 6.0,
+                    }
+                },
+                "rationale": "Stage-5 proud lining drop radius 0.12 at residual 6mm.",
+                "mechanism": "proud_radius",
+            },
+            {
+                "action": "replay",
                 "name": f"replay_template_scale_1p04_on_{tag}",
                 "overrides": {"parameters_sam.json": {"template_scale": 1.04}},
                 "rationale": "Grow templates further; residual K/A2 FN is Background.",

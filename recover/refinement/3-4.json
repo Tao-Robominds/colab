@@ -1,0 +1,231 @@
+{
+  "subset": "3-4",
+  "family": "continuous",
+  "kept": [
+    {
+      "arm": "baseline",
+      "parent": null,
+      "overrides": {},
+      "proxy": 0.6078668844047413,
+      "parent_proxy": null,
+      "action": "baseline",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/baseline",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_8mm_r010",
+      "parent": "baseline",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 8.0
+        }
+      },
+      "proxy": 0.6185964309985608,
+      "parent_proxy": 0.6078668844047413,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_8mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_10mm_r010",
+      "parent": "proud_residual_8mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 10.0
+        }
+      },
+      "proxy": 0.6259732759267767,
+      "parent_proxy": 0.6185964309985608,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_10mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_12mm_r010",
+      "parent": "proud_residual_10mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 12.0
+        }
+      },
+      "proxy": 0.6309482525918655,
+      "parent_proxy": 0.6259732759267767,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_12mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_14mm_r010",
+      "parent": "proud_residual_12mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 14.0
+        }
+      },
+      "proxy": 0.6344631817574174,
+      "parent_proxy": 0.6309482525918655,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_14mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_16mm_r010",
+      "parent": "proud_residual_14mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 16.0
+        }
+      },
+      "proxy": 0.6365586202984195,
+      "parent_proxy": 0.6344631817574174,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_16mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_18mm_r010",
+      "parent": "proud_residual_16mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 18.0
+        }
+      },
+      "proxy": 0.6380366930757285,
+      "parent_proxy": 0.6365586202984195,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_18mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_20mm_r010",
+      "parent": "proud_residual_18mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 20.0
+        }
+      },
+      "proxy": 0.6392533993253426,
+      "parent_proxy": 0.6380366930757285,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_20mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_24mm_r010",
+      "parent": "proud_residual_20mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 24.0
+        }
+      },
+      "proxy": 0.6409748133525746,
+      "parent_proxy": 0.6392533993253426,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_24mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_residual_30mm_r010",
+      "parent": "proud_residual_24mm_r010",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.1,
+          "proud_residual_mm": 30.0
+        }
+      },
+      "proxy": 0.64202929210224,
+      "parent_proxy": 0.6409748133525746,
+      "action": "replay",
+      "family": "continuous",
+      "params": "recover/refinement/3-4/params/proud_residual_30mm_r010",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    }
+  ]
+}

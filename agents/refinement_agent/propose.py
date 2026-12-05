@@ -75,17 +75,46 @@ def family_experience_path(root: Path, family: str) -> Path:
     return Path(root) / "dikw" / "wisdom" / f"{family}_tune_experience.md"
 
 
-def read_family_best_section(root: Path, family: str) -> str:
-    path = Path(root) / "dikw" / "wisdom" / "best.md"
+def proxy_experience_path(root: Path, family: str) -> Path:
+    return Path(root) / "dikw" / "wisdom" / f"proxy_{family}_tune_experience.md"
+
+
+def proxy_best_path(root: Path) -> Path:
+    return Path(root) / "dikw" / "wisdom" / "proxy_best.md"
+
+
+def _read_family_section(path: Path, family: str, *, missing: str) -> str:
+    if not path.is_file():
+        return ""
     text = path.read_text(encoding="utf-8")
     marker = f"## {family}"
     start = text.find(marker)
     if start < 0:
-        raise RuntimeError(f"best_section_missing:{family}")
+        if missing == "empty":
+            return ""
+        raise RuntimeError(f"{missing}:{family}")
     rest = text[start + len(marker) :]
     nxt = rest.find("\n## ")
     section = rest if nxt < 0 else rest[:nxt]
     return marker + section.strip("\n") + "\n"
+
+
+def read_family_best_section(root: Path, family: str) -> str:
+    path = Path(root) / "dikw" / "wisdom" / "best.md"
+    return _read_family_section(path, family, missing="best_section_missing")
+
+
+def read_family_proxy_best_section(root: Path, family: str) -> str:
+    """Family section of proxy_best.md. Missing file or section → empty string."""
+    return _read_family_section(proxy_best_path(root), family, missing="empty")
+
+
+def read_proxy_experience(root: Path, family: str) -> str:
+    """Whole proxy_<family>_tune_experience.md. Missing file → empty string."""
+    path = proxy_experience_path(root, family)
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8")
 
 
 def _allowed_keys_text() -> str:
@@ -177,6 +206,8 @@ def build_prompt(
     parent_features: dict[str, float],
     tried: list[dict],
     k_layout: str,
+    proxy_best_section: str = "",
+    proxy_experience_text: str = "",
 ) -> str:
     tried_lines = []
     for row in tried:
@@ -189,6 +220,8 @@ def build_prompt(
         tried_lines = ["- none yet"]
     sc_edge = parent_features.get("sc_edge")
     edge = None if sc_edge is None else float(sc_edge)
+    proxy_best_block = (proxy_best_section or "").strip() or "(none yet)"
+    proxy_experience_block = (proxy_experience_text or "").strip() or "(none yet)"
     return "\n".join(
         [
             "You refine tunnel lining segmentation parameters without ground truth.",
@@ -208,6 +241,12 @@ def build_prompt(
             "",
             "## Family tune experience",
             experience_text.strip(),
+            "",
+            "## Proxy gain and pain",
+            proxy_best_block,
+            "",
+            "## Proxy tune experience",
+            proxy_experience_block,
             "",
             "## Current parent",
             f"proxy={parent_proxy:.6f}",
@@ -383,6 +422,8 @@ def propose_try(
     experience_path = family_experience_path(root, family)
     experience_text = experience_path.read_text(encoding="utf-8")
     best_section = read_family_best_section(root, family)
+    proxy_best_section = read_family_proxy_best_section(root, family)
+    proxy_experience_text = read_proxy_experience(root, family)
     k_layout = load_k_layout(root, subset_id)
     prompt = build_prompt(
         family=family,
@@ -394,6 +435,8 @@ def propose_try(
         parent_features=parent_features,
         tried=tried,
         k_layout=k_layout,
+        proxy_best_section=proxy_best_section,
+        proxy_experience_text=proxy_experience_text,
     )
     raw = chat_completion(model=model, prompt=prompt)
     proposal = parse_proposal(raw, family=family)
