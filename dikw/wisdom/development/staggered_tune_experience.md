@@ -1,6 +1,6 @@
 # Staggered tune experience
 
-Status: distilled experience for family staggered. Per-model archives live under `dikw/wisdom/experience/`.
+Status: distilled experience for family staggered. Development-step snapshot lives under `dikw/wisdom/development/`.
 
 Scan: `data/scans/1-1.txt`.
 Clusters: 41 kept treatments.
