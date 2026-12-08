@@ -71,21 +71,59 @@ def resolve_model(model: str) -> str:
     return value
 
 
-def family_experience_path(root: Path, family: str) -> Path:
-    return Path(root) / "dikw" / "wisdom" / f"{family}_tune_experience.md"
+def family_experience_path(
+    root: Path,
+    family: str,
+    *,
+    wisdom_dir: Path | None = None,
+) -> Path:
+    base = Path(wisdom_dir) if wisdom_dir is not None else Path(root) / "dikw" / "wisdom"
+    return base / f"{family}_tune_experience.md"
 
 
-def read_family_best_section(root: Path, family: str) -> str:
-    path = Path(root) / "dikw" / "wisdom" / "best.md"
+def traps_path(root: Path) -> Path:
+    return Path(root) / "dikw" / "wisdom" / "proxy" / "traps.md"
+
+
+DEFAULT_OBJECTIVE = (
+    "raise the SC+PQ regulation proxy score "
+    "(SC base + pq_ret retention correction)."
+)
+
+
+def _read_family_section(path: Path, family: str, *, missing: str) -> str:
+    if not path.is_file():
+        return ""
     text = path.read_text(encoding="utf-8")
     marker = f"## {family}"
     start = text.find(marker)
     if start < 0:
-        raise RuntimeError(f"best_section_missing:{family}")
+        if missing == "empty":
+            return ""
+        raise RuntimeError(f"{missing}:{family}")
     rest = text[start + len(marker) :]
     nxt = rest.find("\n## ")
     section = rest if nxt < 0 else rest[:nxt]
     return marker + section.strip("\n") + "\n"
+
+
+def read_family_best_section(
+    root: Path,
+    family: str,
+    *,
+    best_path: Path | None = None,
+) -> str:
+    path = (
+        Path(best_path)
+        if best_path is not None
+        else Path(root) / "dikw" / "wisdom" / "best.md"
+    )
+    return _read_family_section(path, family, missing="best_section_missing")
+
+
+def read_family_traps_section(root: Path, family: str) -> str:
+    """Family section of dikw/wisdom/proxy/traps.md. Missing → empty string."""
+    return _read_family_section(traps_path(root), family, missing="empty")
 
 
 def _allowed_keys_text() -> str:
@@ -177,6 +215,9 @@ def build_prompt(
     parent_features: dict[str, float],
     tried: list[dict],
     k_layout: str,
+    traps_section: str = "",
+    objective: str | None = None,
+    include_traps: bool = True,
 ) -> str:
     tried_lines = []
     for row in tried:
@@ -189,26 +230,44 @@ def build_prompt(
         tried_lines = ["- none yet"]
     sc_edge = parent_features.get("sc_edge")
     edge = None if sc_edge is None else float(sc_edge)
-    return "\n".join(
+    obj = (objective or DEFAULT_OBJECTIVE).strip()
+    if not obj.lower().startswith("raise "):
+        obj = f"raise {obj}"
+    if obj.endswith("."):
+        obj_line = f"Objective: {obj}"
+    else:
+        obj_line = f"Objective: {obj}."
+    lines = [
+        "You refine tunnel lining segmentation parameters without ground truth.",
+        f"Family: {family}. Subset: {subset_id}.",
+        obj_line,
+        "Return one JSON object only, no markdown fences:",
+        '{"name":"short_arm_name","overrides":{"parameters_sam.json":{"key":value}},'
+        '"rationale":"one paragraph"}',
+        "Overrides must use only these files and keys:",
+        _allowed_keys_text(),
+        "",
+        layout_guidance(k_layout, sc_edge=edge),
+        "",
+        "## Family gain and pain",
+        best_section.strip(),
+        "",
+        "## Family tune experience",
+        experience_text.strip(),
+        "",
+    ]
+    if include_traps:
+        traps_block = (traps_section or "").strip() or "(none yet)"
+        lines.extend(
+            [
+                "## Proxy traps",
+                "Proxy rises that did not beat deployment mIoU. Avoid repeating them.",
+                traps_block,
+                "",
+            ]
+        )
+    lines.extend(
         [
-            "You refine tunnel lining segmentation parameters without ground truth.",
-            f"Family: {family}. Subset: {subset_id}.",
-            "Objective: raise the compact proxy score "
-            "(pq_ret, sc_fill, sc_edge with PQ×SC interactions).",
-            "Return one JSON object only, no markdown fences:",
-            '{"name":"short_arm_name","overrides":{"parameters_sam.json":{"key":value}},'
-            '"rationale":"one paragraph"}',
-            "Overrides must use only these files and keys:",
-            _allowed_keys_text(),
-            "",
-            layout_guidance(k_layout, sc_edge=edge),
-            "",
-            "## Family gain and pain",
-            best_section.strip(),
-            "",
-            "## Family tune experience",
-            experience_text.strip(),
-            "",
             "## Current parent",
             f"proxy={parent_proxy:.6f}",
             f"features={json.dumps(parent_features, sort_keys=True)}",
@@ -221,6 +280,7 @@ def build_prompt(
             "Propose one new legal override set that can raise the proxy.",
         ]
     )
+    return "\n".join(lines)
 
 
 def _extract_json(text: str) -> dict:
@@ -378,11 +438,18 @@ def propose_try(
     parent_proxy: float,
     parent_features: dict[str, float],
     tried: list[dict],
+    wisdom_dir: Path | None = None,
+    best_path: Path | None = None,
+    objective: str | None = None,
+    include_traps: bool = True,
 ) -> dict:
     load_env_file(root)
-    experience_path = family_experience_path(root, family)
+    experience_path = family_experience_path(root, family, wisdom_dir=wisdom_dir)
     experience_text = experience_path.read_text(encoding="utf-8")
-    best_section = read_family_best_section(root, family)
+    best_section = read_family_best_section(root, family, best_path=best_path)
+    traps_section = (
+        read_family_traps_section(root, family) if include_traps else ""
+    )
     k_layout = load_k_layout(root, subset_id)
     prompt = build_prompt(
         family=family,
@@ -394,6 +461,9 @@ def propose_try(
         parent_features=parent_features,
         tried=tried,
         k_layout=k_layout,
+        traps_section=traps_section,
+        objective=objective,
+        include_traps=include_traps,
     )
     raw = chat_completion(model=model, prompt=prompt)
     proposal = parse_proposal(raw, family=family)

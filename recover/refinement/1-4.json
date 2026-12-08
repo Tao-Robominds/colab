@@ -1,0 +1,500 @@
+{
+  "subset": "1-4",
+  "family": "staggered",
+  "kept": [
+    {
+      "arm": "baseline",
+      "parent": null,
+      "overrides": {},
+      "proxy": 0.7995260372813537,
+      "parent_proxy": null,
+      "action": "baseline",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/baseline",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "dark_cut_m1420_fill_probe",
+      "parent": "baseline",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1420
+        }
+      },
+      "proxy": 0.8137492287281202,
+      "parent_proxy": 0.7995260372813537,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/dark_cut_m1420_fill_probe",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "dark_cut_m1450_deeper",
+      "parent": "dark_cut_m1420_fill_probe",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1450
+        }
+      },
+      "proxy": 0.8173176549941913,
+      "parent_proxy": 0.8137492287281202,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/dark_cut_m1450_deeper",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "dark_cut_m1480_deeper_step",
+      "parent": "dark_cut_m1450_deeper",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1480
+        }
+      },
+      "proxy": 0.8196298557008046,
+      "parent_proxy": 0.8173176549941913,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/dark_cut_m1480_deeper_step",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "dark_cut_m1520_deeper_step",
+      "parent": "dark_cut_m1480_deeper_step",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1520
+        }
+      },
+      "proxy": 0.8224971048475229,
+      "parent_proxy": 0.8196298557008046,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/dark_cut_m1520_deeper_step",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "dark_cut_m1560_deeper_step",
+      "parent": "dark_cut_m1520_deeper_step",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1560
+        }
+      },
+      "proxy": 0.8244154196080161,
+      "parent_proxy": 0.8224971048475229,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/dark_cut_m1560_deeper_step",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "dark_cut_m1600_step",
+      "parent": "dark_cut_m1560_deeper_step",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1600
+        }
+      },
+      "proxy": 0.8258514495917333,
+      "parent_proxy": 0.8244154196080161,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/dark_cut_m1600_step",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "dark_cut_m1650_ladder_step",
+      "parent": "dark_cut_m1600_step",
+      "overrides": {
+        "parameters_sam.json": {
+          "dark_lining_below": -1650
+        }
+      },
+      "proxy": 0.8278581631828825,
+      "parent_proxy": 0.8258514495917333,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/dark_cut_m1650_ladder_step",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_fill_probe",
+      "parent": "dark_cut_m1650_ladder_step",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.12,
+          "proud_residual_mm": 7.0
+        }
+      },
+      "proxy": 0.8301775801205696,
+      "parent_proxy": 0.8278581631828825,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_fill_probe",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_015_8mm",
+      "parent": "proud_widen_fill_probe",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.15,
+          "proud_residual_mm": 8.0
+        }
+      },
+      "proxy": 0.8319365364448463,
+      "parent_proxy": 0.8301775801205696,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_015_8mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_018_9mm",
+      "parent": "proud_widen_015_8mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.18,
+          "proud_residual_mm": 9.0
+        }
+      },
+      "proxy": 0.83354395191657,
+      "parent_proxy": 0.8319365364448463,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_018_9mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_021_10mm",
+      "parent": "proud_widen_018_9mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.21,
+          "proud_residual_mm": 10.0
+        }
+      },
+      "proxy": 0.8350022319460986,
+      "parent_proxy": 0.83354395191657,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_021_10mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_024_11mm",
+      "parent": "proud_widen_021_10mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.24,
+          "proud_residual_mm": 11.0
+        }
+      },
+      "proxy": 0.8364262348780258,
+      "parent_proxy": 0.8350022319460986,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_024_11mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_027_12mm",
+      "parent": "proud_widen_024_11mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.27,
+          "proud_residual_mm": 12.0
+        }
+      },
+      "proxy": 0.8377876971406455,
+      "parent_proxy": 0.8364262348780258,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_027_12mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_030_13mm",
+      "parent": "proud_widen_027_12mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.3,
+          "proud_residual_mm": 13.0
+        }
+      },
+      "proxy": 0.8390595578674301,
+      "parent_proxy": 0.8377876971406455,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_030_13mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_033_14mm",
+      "parent": "proud_widen_030_13mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.33,
+          "proud_residual_mm": 14.0
+        }
+      },
+      "proxy": 0.8402502359946328,
+      "parent_proxy": 0.8390595578674301,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_033_14mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_036_15mm",
+      "parent": "proud_widen_033_14mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.36,
+          "proud_residual_mm": 15.0
+        }
+      },
+      "proxy": 0.8415004480281955,
+      "parent_proxy": 0.8402502359946328,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_036_15mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_039_16mm",
+      "parent": "proud_widen_036_15mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.39,
+          "proud_residual_mm": 16.0
+        }
+      },
+      "proxy": 0.8427668965816748,
+      "parent_proxy": 0.8415004480281955,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_039_16mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_042_17mm",
+      "parent": "proud_widen_039_16mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.42,
+          "proud_residual_mm": 17.0
+        }
+      },
+      "proxy": 0.8440604060016813,
+      "parent_proxy": 0.8427668965816748,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_042_17mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_045_18mm",
+      "parent": "proud_widen_042_17mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.45,
+          "proud_residual_mm": 18.0
+        }
+      },
+      "proxy": 0.8453436924276665,
+      "parent_proxy": 0.8440604060016813,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_045_18mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_widen_048_19mm",
+      "parent": "proud_widen_045_18mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.48,
+          "proud_residual_mm": 19.0
+        }
+      },
+      "proxy": 0.8465006948098575,
+      "parent_proxy": 0.8453436924276665,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_widen_048_19mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "proud_ladder_054_21mm",
+      "parent": "proud_widen_048_19mm",
+      "overrides": {
+        "parameters_sam.json": {
+          "proud_radius_m": 0.54,
+          "proud_residual_mm": 21.0
+        }
+      },
+      "proxy": 0.8482229686261749,
+      "parent_proxy": 0.8465006948098575,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/1-4/params/proud_ladder_054_21mm",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    }
+  ]
+}

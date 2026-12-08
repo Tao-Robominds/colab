@@ -901,3 +901,95 @@ Falsifier: Cloud signature stays after the intervention.
 Mean IoU: **0.044**.
 
 Class IoUs: {"A1-block": 0.0, "A2-block": 0.0, "A3-block": 0.0, "B1-block": 0.0, "B2-block": 0.0, "Background": 0.305, "K-block": 0.0}.
+
+## outer_edge_2p86_fill_probe
+
+Subset: `1-3`.
+Mean IoU: **0.864**.
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_high": 2.86}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## proud_residual_22mm_on_dark1700_best
+
+Subset: `1-5`.
+Mean IoU: **0.903**.
+Intervention: overrides `{"parameters_sam.json": {"proud_residual_mm": 22.0}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## fill_deep_dark_m1520_proud13
+
+Subset: `2-2`.
+Mean IoU: **0.867**.
+Intervention: overrides `{"parameters_sam.json": {"dark_lining_below": -1520, "proud_residual_mm": 13.0}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## hough_gap_bridge_fill
+
+Subset: `2-5`.
+Mean IoU: **0.909**.
+Intervention: overrides `{"parameters_detecting.json": {"maxLineGap_horizontal": 30, "maxLineGap_oblique": 55}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_K_height_1060.0_template_scale_1.02
+
+Subset: `1-2`.
+Mean IoU: **0.780**.
+Intervention: overrides `{"parameters_sam.json": {"K_height": 1060.0, "template_scale": 1.02}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_mask_r_low_2.5
+
+Subset: `1-3`.
+Mean IoU: **0.867**.
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_low": 2.5}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_maxLineGap_oblique_35
+
+Subset: `2-2`.
+Mean IoU: **0.845**.
+Intervention: overrides `{"parameters_detecting.json": {"maxLineGap_oblique": 35}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_maxLineGap_oblique_35 on 1-3
+
+Subset: `1-3`.
+Source subset: `2-2`.
+Mean IoU: **0.868** (parent 0.865, delta +0.003).
+Intervention: overrides `{"parameters_detecting.json": {"maxLineGap_oblique": 35}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `1-3` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## fill_deep_dark_m1520_proud13 on 2-1
+
+Subset: `2-1`.
+Source subset: `2-2`.
+Mean IoU: **0.852** (parent 0.849, delta +0.003).
+Intervention: overrides `{"parameters_sam.json": {"dark_lining_below": -1520, "proud_residual_mm": 13.0}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `2-1` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_maxLineGap_oblique_35 on 2-3
+
+Subset: `2-3`.
+Source subset: `2-2`.
+Mean IoU: **0.835** (parent 0.833, delta +0.002).
+Intervention: overrides `{"parameters_detecting.json": {"maxLineGap_oblique": 35}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `2-3` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## proud_residual_22mm_on_dark1700_best on 2-1
+
+Subset: `2-1`.
+Source subset: `1-5`.
+Mean IoU: **0.850** (parent 0.849, delta +0.001).
+Intervention: overrides `{"parameters_sam.json": {"proud_residual_mm": 22.0}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `2-1` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.

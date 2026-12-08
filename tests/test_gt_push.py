@@ -230,8 +230,10 @@ class ContinuousPushRulesTests(unittest.TestCase):
         names = [spec["name"] for spec in queue]
         self.assertTrue(names)
         self.assertEqual(
-            names[0], "replay_template_scale_1p04_on_replay_template_scale_1p02_on_best"
+            names[0], "replay_dark_m1200_on_replay_template_scale_1p02_on_best"
         )
+        self.assertTrue(any("dark_m1380" in name for name in names))
+        self.assertTrue(any("proud_r010_6mm" in name for name in names))
         self.assertTrue(any("template_scale_1p04" in name for name in names))
         self.assertTrue(any("k_height_810" in name for name in names))
         self.assertTrue(any("segwidth_1150" in name for name in names))

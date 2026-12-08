@@ -59,3 +59,28 @@ Applicability: Development ground truth on scan 5-1. The best parent is the prou
 Predicted response: A later try that starts from the best 0.869 and matches a residual error type can rise. A replay of a flat or failing knob cannot.
 
 Falsifier: Opening a flat 0.869 arm or a falling arm as the parent of the next ground-truth try.
+
+## ga_K_height_1200.0_maxLineGap_oblique_75_proud_residual_mm_24.0
+
+Subset: `4-4`.
+Mean IoU: **0.821**.
+Intervention: overrides `{"parameters_detecting.json": {"K_height": 1200.0, "maxLineGap_oblique": 75}, "parameters_sam.json": {"proud_residual_mm": 24.0}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_maxLineGap_oblique_65
+
+Subset: `5-5`.
+Mean IoU: **0.794**.
+Intervention: overrides `{"parameters_detecting.json": {"maxLineGap_oblique": 65}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_maxLineGap_oblique_65 on 4-3
+
+Subset: `4-3`.
+Source subset: `5-5`.
+Mean IoU: **0.575** (parent 0.574, delta +0.001).
+Intervention: overrides `{"parameters_detecting.json": {"maxLineGap_oblique": 65}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `4-3` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.

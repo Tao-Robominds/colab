@@ -1,3 +1,25 @@
-# Episode experience archives
+# Wisdom
 
-Per-model staggered tune archives written by the prior agent. Distilled family experience stays in the parent wisdom directory.
+Family priors for the GT tune loop. One experience file per family. Open [`best.md`](best.md) before a run.
+
+## What belongs here
+
+- Distilled family experience: Mechanism, Observable signature, Intervention, Applicability, Predicted response, Falsifier.
+- Pre-run record: floor, best, gain path, pain.
+
+## What does not belong here
+
+- Trial score tables. Those stay under `dikw/data/`.
+- Hand-picked weights described as learned.
+- Proxy search experience (not used in the paper).
+
+## Current prior
+
+One experience file per family. A run loads the experience for that family.
+
+- Staggered: [`staggered_tune_experience.md`](staggered_tune_experience.md)
+- Complex: [`complex_tune_experience.md`](complex_tune_experience.md)
+- Continuous: [`continuous_tune_experience.md`](continuous_tune_experience.md)
+- Pre-run record: [`best.md`](best.md)
+
+A prior-agent episode loads the experience file for its family, writes arms under `data/development/<tunnel>/<model>/tune`. Keep decisions use labelled mean IoU only.

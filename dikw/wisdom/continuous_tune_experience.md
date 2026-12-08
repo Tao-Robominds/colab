@@ -62,3 +62,159 @@ Intervention: overrides `{"parameters_sam.json": {"K_height": 860.0}}`.
 Rationale: K height step above 840 on the current parent.
 Applicability: Development ground truth on this scan.
 Falsifier: Mean IoU does not rise above the parent.
+## replay_proud_r010_6mm_on_replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best
+
+Mean IoU: **0.902**.
+Class IoUs: {"A1-block": 0.929, "A2-block": 0.826, "A3-block": 0.941, "B1-block": 0.93, "B2-block": 0.948, "Background": 0.881, "K-block": 0.858}.
+Intervention: overrides `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 6.0}}`.
+Rationale: Stage-5 proud lining drop residual 6mm at radius 0.10.
+Applicability: Development ground truth on this scan.
+Falsifier: Mean IoU does not rise above the parent.
+
+## replay_proud_r010_4mm_on_replay_crop_taper_800_on_replay_k_height_860_on_replay_k_height_840_on_replay_template_scale_1p02_on_best
+
+Mean IoU: **0.896**.
+Class IoUs: {"A1-block": 0.925, "A2-block": 0.824, "A3-block": 0.935, "B1-block": 0.923, "B2-block": 0.943, "Background": 0.872, "K-block": 0.852}.
+Intervention: overrides `{"parameters_sam.json": {"proud_radius_m": 0.1, "proud_residual_mm": 4.0}}`.
+Rationale: Stage-5 proud lining drop; continuous finds its own residual.
+Applicability: Development ground truth on this scan.
+Falsifier: Mean IoU does not rise above the parent.
+
+## ga_angle_6.27
+
+Subset: `3-2`.
+Mean IoU: **0.634**.
+Intervention: overrides `{"parameters_sam.json": {"angle": 6.27}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_mask_r_low_2.88
+
+Subset: `3-4`.
+Mean IoU: **0.629**.
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_low": 2.88}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_AB_height_1200.0_maxLineGap_oblique_25_angle_6.27
+
+Subset: `3-7`.
+Mean IoU: **0.847**.
+Intervention: overrides `{"parameters_detecting.json": {"AB_height": 1200.0, "maxLineGap_oblique": 25}, "parameters_sam.json": {"angle": 6.27}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_grad_threshold_0.19
+
+Subset: `3-8`.
+Mean IoU: **0.724**.
+Intervention: overrides `{"parameters_denoising.json": {"grad_threshold": 0.19}}`.
+Applicability: Stage-6 mIoU beat deployment on this subset.
+Falsifier: Stage-6 mIoU does not beat deployment mIoU.
+
+## ga_mask_r_low_2.88 on 3-5
+
+Subset: `3-5`.
+Source subset: `3-4`.
+Mean IoU: **0.629** (parent 0.615, delta +0.014).
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_low": 2.88}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-5` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_grad_threshold_0.19 on 3-2
+
+Subset: `3-2`.
+Source subset: `3-8`.
+Mean IoU: **0.671** (parent 0.665, delta +0.006).
+Intervention: overrides `{"parameters_denoising.json": {"grad_threshold": 0.19}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-2` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_mask_r_low_2.88 on 3-7
+
+Subset: `3-7`.
+Source subset: `3-4`.
+Mean IoU: **0.891** (parent 0.887, delta +0.004).
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_low": 2.88}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-7` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_mask_r_low_2.88 on 3-8
+
+Subset: `3-8`.
+Source subset: `3-4`.
+Mean IoU: **0.720** (parent 0.717, delta +0.003).
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_low": 2.88}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-8` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_angle_6.27 on 3-10
+
+Subset: `3-10`.
+Source subset: `3-2`.
+Mean IoU: **0.890** (parent 0.888, delta +0.002).
+Intervention: overrides `{"parameters_sam.json": {"angle": 6.27}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-10` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_angle_6.27 on 3-3
+
+Subset: `3-3`.
+Source subset: `3-2`.
+Mean IoU: **0.847** (parent 0.845, delta +0.002).
+Intervention: overrides `{"parameters_sam.json": {"angle": 6.27}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-3` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_angle_6.27 on 3-6
+
+Subset: `3-6`.
+Source subset: `3-2`.
+Mean IoU: **0.870** (parent 0.868, delta +0.002).
+Intervention: overrides `{"parameters_sam.json": {"angle": 6.27}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-6` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_mask_r_low_2.88 on 3-10
+
+Subset: `3-10`.
+Source subset: `3-4`.
+Mean IoU: **0.889** (parent 0.888, delta +0.001).
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_low": 2.88}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-10` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_mask_r_low_2.88 on 3-2
+
+Subset: `3-2`.
+Source subset: `3-4`.
+Mean IoU: **0.666** (parent 0.665, delta +0.001).
+Intervention: overrides `{"parameters_denoising.json": {"mask_r_low": 2.88}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-2` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_grad_threshold_0.19 on 3-4
+
+Subset: `3-4`.
+Source subset: `3-8`.
+Mean IoU: **0.648** (parent 0.647, delta +0.001).
+Intervention: overrides `{"parameters_denoising.json": {"grad_threshold": 0.19}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-4` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## ga_angle_6.27 on 3-7
+
+Subset: `3-7`.
+Source subset: `3-2`.
+Mean IoU: **0.888** (parent 0.887, delta +0.001).
+Intervention: overrides `{"parameters_sam.json": {"angle": 6.27}}`.
+Applicability: Same-family transfer. This override raised stage-6 mIoU on `3-7` when applied to that subset's parent pack. Reuse on other subsets of this family.
+Falsifier: Stage-6 mIoU on the target does not rise.
+
+## same_family_stack_note
+
+Subset: `3-2`, `3-7`, `3-10`.
+Mean IoU: stacks did not clear +0.005 over the best single.
+Intervention: do not combine `ga_grad_threshold_0.19` with `ga_mask_r_low_2.88` on `3-2`; do not combine `ga_mask_r_low_2.88` with `ga_angle_6.27` on `3-7`; do not combine `ga_angle_6.27` with `ga_mask_r_low_2.88` on `3-10`.
+Applicability: Same-family transfer stack attempts on continuous parents.
+Falsifier: A later stack of those pairs rises by more than 0.005 over the best single.

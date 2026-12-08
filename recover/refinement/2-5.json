@@ -1,0 +1,47 @@
+{
+  "subset": "2-5",
+  "family": "staggered",
+  "kept": [
+    {
+      "arm": "baseline",
+      "parent": null,
+      "overrides": {},
+      "proxy": 0.8922086018556629,
+      "parent_proxy": null,
+      "action": "baseline",
+      "family": "staggered",
+      "params": "recover/refinement/2-5/params/baseline",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    },
+    {
+      "arm": "hough_gap_bridge_fill",
+      "parent": "baseline",
+      "overrides": {
+        "parameters_detecting.json": {
+          "maxLineGap_horizontal": 30,
+          "maxLineGap_oblique": 55
+        }
+      },
+      "proxy": 0.9035614364215857,
+      "parent_proxy": 0.8922086018556629,
+      "action": "replay",
+      "family": "staggered",
+      "params": "recover/refinement/2-5/params/hough_gap_bridge_fill",
+      "files": [
+        "parameters_denoising.json",
+        "parameters_detecting.json",
+        "parameters_enhancing.json",
+        "parameters_family.json",
+        "parameters_sam.json",
+        "parameters_unfolding.json"
+      ]
+    }
+  ]
+}

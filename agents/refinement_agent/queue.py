@@ -1,4 +1,4 @@
-"""Select deployment subsets for refinement by family and stored mIoU."""
+"""Select deployment subsets for refinement by family."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,15 +14,27 @@ def deployment_miou(root: Path, subset_id: str) -> float:
     return float(parse_performance(path)["mIoU"])
 
 
+def refinement_ledger_path(root: Path, model: str, subset_id: str) -> Path:
+    return Path(root) / "data" / "refinement" / model / subset_id / "refinement.md"
+
+
+def is_finished_subset(root: Path, model: str, subset_id: str) -> bool:
+    path = refinement_ledger_path(root, model, subset_id)
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return "Stop:" in text and "consecutive proxy no-rises" in text
+
+
 def select_subsets(
     root: Path,
     *,
     family: str,
     subset_ids: list[str] | None = None,
-    miou_below: float = 0.8,
     skip: list[str] | None = None,
+    model: str | None = None,
 ) -> list[dict]:
-    """Return deployment subsets for one family whose stored mIoU is below the cutoff."""
+    """Return deployment subsets for one family (minus skip / finished)."""
     key = (family or "").strip().lower()
     if key not in {"staggered", "continuous", "complex"}:
         raise ValueError(f"unknown_family:{family}")
@@ -40,7 +52,8 @@ def select_subsets(
     for sid in candidates:
         if sid in skipped:
             continue
+        if model and is_finished_subset(root, model, sid):
+            continue
         miou = deployment_miou(root, sid)
-        if float(miou) < float(miou_below):
-            rows.append({"subset": sid, "family": key, "mIoU": float(miou)})
+        rows.append({"subset": sid, "family": key, "mIoU": float(miou)})
     return rows

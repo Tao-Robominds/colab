@@ -6,12 +6,14 @@ Family priors for the GT tune loop. One experience file per family. Open [`best.
 
 - Distilled family experience: Mechanism, Observable signature, Intervention, Applicability, Predicted response, Falsifier.
 - Pre-run record: floor, best, gain path, pain.
-- Per-model episode archives under [`experience/`](experience/).
+- Frozen development snapshot under [`experience/`](experience/).
+- mIoU-confirmed refinement rules only (stage-6 beat of the claim baseline).
 
 ## What does not belong here
 
 - Trial score tables. Those stay under `dikw/data/`.
 - Hand-picked weights described as learned.
+- Proxy search experience / audit ledgers (not used in the paper).
 
 ## Current prior
 
@@ -21,6 +23,6 @@ One experience file per family. A run loads the experience for that family.
 - Complex: [`complex_tune_experience.md`](complex_tune_experience.md)
 - Continuous: [`continuous_tune_experience.md`](continuous_tune_experience.md)
 - Pre-run record: [`best.md`](best.md)
-- Per-model archives: [`../knowledge/experience/`](../knowledge/experience/)
+- Initial development snapshot: [`experience/`](experience/)
 
-A prior-agent episode loads the experience file for its family, writes arms under `data/development/<tunnel>/<model>/tune`, and rewrites that model's archive under `dikw/knowledge/experience/`. Keep decisions use labelled mean IoU only.
+A prior-agent episode loads the experience file for its family, writes arms under `data/development/<tunnel>/<model>/tune`. Keep decisions use labelled mean IoU only.

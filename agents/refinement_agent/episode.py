@@ -59,18 +59,29 @@ def prepare_baseline(
     family: str,
     tune_root: Path,
     formula: dict,
+    baseline_src: Path | None = None,
+    params_dir: Path | None = None,
 ) -> dict:
-    """Copy deployment arm into refinement baseline and score its proxy."""
-    src = deployment_arm(root, subset_id)
+    """Copy a scored stage tree into the tune baseline and clone its params.
+
+    Defaults copy ``data/deployment/<subset>`` and the development ``PACK_REL``
+    pack. Callers such as GA pass the expert anchor tree and
+    ``configs/families/<family>``.
+    """
+    src = Path(baseline_src) if baseline_src is not None else deployment_arm(root, subset_id)
+    if not src.is_dir():
+        raise FileNotFoundError(f"baseline_src_missing:{src}")
+    params = Path(params_dir) if params_dir is not None else pack_dir(root, family)
+    if not params.is_dir():
+        raise FileNotFoundError(f"params_dir_missing:{params}")
     baseline = tune_root / "baseline"
     if baseline.exists():
         shutil.rmtree(baseline)
     shutil.copytree(src, baseline)
-    # Old deployment arms may lack label_map.npy; regenerate via stage 5 only.
+    # Old stage trees may lack label_map.npy; regenerate via stage 5 only.
     if not (baseline / "label_map.npy").is_file():
         if not (baseline / "state.pkl").is_file():
             raise FileNotFoundError(f"baseline_state_missing:{baseline}")
-        params = pack_dir(root, family)
         # Replay stage 5 in place: copy baseline as source, then replace.
         tmp_name = "_baseline_relabel"
         replay_pipeline(
@@ -92,7 +103,6 @@ def prepare_baseline(
         log_path = tune_root / f"{tmp_name}_stages.log"
         if log_path.is_file():
             log_path.rename(tune_root / "baseline_relabel_stages.log")
-    params = pack_dir(root, family)
     pack = load_pack(params)
     depth_thr = float(
         (pack.get("parameters_enhancing.json") or {}).get(
@@ -100,8 +110,8 @@ def prepare_baseline(
         )
     )
     scored = score_arm(baseline, formula, depth_threshold_high=depth_thr)
-    # Seed params/baseline from the family pack that produced deployment.
     clone_params(params, tune_root / "params" / "baseline", {}, family=family)
+    src_kind = "expert anchor" if baseline_src is not None else "deployment"
     entry = {
         "arm": "baseline",
         "subset": subset_id,
@@ -112,7 +122,7 @@ def prepare_baseline(
         "proxy": scored["proxy"],
         "features": scored["features"],
         "kept": True,
-        "rationale": "deployment baseline scored with compact proxy",
+        "rationale": f"{src_kind} baseline scored with compact proxy",
     }
     _write_json(tune_root / "baseline_result.json", entry)
     return entry
@@ -181,10 +191,11 @@ def run_try(
     rationale: str = "",
     min_delta: float = 0.0,
     k_layout: str | None = None,
+    params_dir: Path | None = None,
 ) -> dict:
     start_stage = start_stage_from_overrides(overrides, family=family)
     parent_params = tune_root / "params" / parent_arm
-    family_dir = pack_dir(root, family)
+    family_dir = Path(params_dir) if params_dir is not None else pack_dir(root, family)
     base = parent_params if parent_params.is_dir() else family_dir
     params_dir = clone_params(
         base, tune_root / "params" / name, overrides, family=family
@@ -436,6 +447,9 @@ def run_subset_episode(
     formula: dict | None = None,
     propose_fn=propose_try,
     eval_best: bool = False,
+    tune_root: Path | None = None,
+    baseline_src: Path | None = None,
+    params_dir: Path | None = None,
 ) -> dict:
     root = Path(root).resolve()
     if until_proxy is not None:
@@ -450,8 +464,12 @@ def run_subset_episode(
     load_env_file(root)
     formula = formula or load_formula(root)
     k_layout = load_k_layout(root, subset_id)
-    tune_root = refinement_root(root, model, subset_id)
+    if tune_root is None:
+        tune_root = refinement_root(root, model, subset_id)
+    else:
+        tune_root = Path(tune_root)
     tune_root.mkdir(parents=True, exist_ok=True)
+    resolved_params = Path(params_dir) if params_dir is not None else None
 
     existing = load_history(tune_root)
     if existing:
@@ -484,6 +502,8 @@ def run_subset_episode(
             family=family,
             tune_root=tune_root,
             formula=formula,
+            baseline_src=baseline_src,
+            params_dir=resolved_params,
         )
         history = [baseline]
         parent_arm = "baseline"
@@ -566,19 +586,44 @@ def run_subset_episode(
         # Keep arm names unique within the episode.
         if (tune_root / f"{name}_result.json").is_file():
             name = f"{name}_{len(tried) + 1}"
-        entry = run_try(
-            root,
-            subset_id=subset_id,
-            family=family,
-            tune_root=tune_root,
-            name=name,
-            overrides=proposal["overrides"],
-            parent_arm=parent_arm,
-            formula=formula,
-            rationale=str(proposal.get("rationale") or ""),
-            min_delta=min_delta,
-            k_layout=k_layout,
-        )
+        try:
+            entry = run_try(
+                root,
+                subset_id=subset_id,
+                family=family,
+                tune_root=tune_root,
+                name=name,
+                overrides=proposal["overrides"],
+                parent_arm=parent_arm,
+                formula=formula,
+                rationale=str(proposal.get("rationale") or ""),
+                min_delta=min_delta,
+                k_layout=k_layout,
+                params_dir=resolved_params,
+            )
+        except Exception as run_exc:  # noqa: BLE001
+            # Illegal overrides / stage crashes: count as a no-rise, keep searching.
+            entry = {
+                "arm": name,
+                "subset": subset_id,
+                "family": family,
+                "action": "run_failed",
+                "parent": parent_arm,
+                "overrides": proposal.get("overrides") or {},
+                "proxy": parent_proxy,
+                "parent_proxy": parent_proxy,
+                "delta": 0.0,
+                "min_delta": float(min_delta),
+                "features": parent_features,
+                "kept": False,
+                "reject_reason": "pipeline_error",
+                "k_layout": k_layout,
+                "rationale": (
+                    f"{proposal.get('rationale') or ''}; "
+                    f"pipeline error: {run_exc}"
+                ).strip("; "),
+            }
+            _write_json(tune_root / f"{name}_result.json", entry)
         history.append(entry)
         tried.append(entry)
         if entry["kept"]:
@@ -646,6 +691,7 @@ def run_subset_episode(
         "min_delta": float(min_delta),
         "until_proxy": None if until_proxy is None else float(until_proxy),
         "no_rise": no_rise,
+        "n_evals": max(0, len(history) - 1),
         "history": history,
     }
 
@@ -660,7 +706,6 @@ def run_refinement_episode(
     until_proxy: float | None = None,
     min_delta: float = 0.0,
     subset_ids: list[str] | None = None,
-    miou_below: float = 0.8,
     skip: list[str] | None = None,
     eval_best: bool = True,
     propose_fn=propose_try,
@@ -672,13 +717,11 @@ def run_refinement_episode(
         root,
         family=family,
         subset_ids=subset_ids,
-        miou_below=miou_below,
         skip=skip,
+        model=model,
     )
     if not selected:
-        raise RuntimeError(
-            f"no_subsets_selected:family={family}:miou_below={miou_below}"
-        )
+        raise RuntimeError(f"no_subsets_selected:family={family}")
     results = []
     for row in selected:
         if until_proxy is not None:
@@ -732,9 +775,8 @@ def main(argv: list[str] | None = None) -> int:
         "--skip",
         action="append",
         default=None,
-        help="Subset id to omit from the miou-below queue (repeatable)",
+        help="Subset id to omit from the family queue (repeatable)",
     )
-    parser.add_argument("--miou-below", type=float, default=0.8)
     parser.add_argument(
         "--model",
         default="opus",
@@ -790,7 +832,6 @@ def main(argv: list[str] | None = None) -> int:
         until_proxy=until_proxy,
         min_delta=args.min_delta,
         subset_ids=args.subset,
-        miou_below=args.miou_below,
         skip=args.skip,
         eval_best=not args.no_eval_best,
     )
