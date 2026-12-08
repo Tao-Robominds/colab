@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Eight-GPU recover pool for REMOTE_MIGRATION.md regeneration."""
+"""Eight-GPU recover pool for tip regeneration from recover/ packs."""
 
 from __future__ import annotations
 
