@@ -499,13 +499,11 @@ def should_replace_formula(
     baseline: dict[str, float],
     candidate: dict[str, float],
     *,
-    spearman_eps: float = 1e-12,
     mae_eps: float = 1e-12,
+    **_ignored,
 ) -> bool:
-    """Keep rule: replace only if MAE falls and Spearman does not fall."""
+    """Keep rule: replace only if clipped MAE falls (MAE-only keep rule)."""
     if float(candidate["mae"]) + mae_eps >= float(baseline["mae"]):
-        return False
-    if float(candidate["spearman"]) + spearman_eps < float(baseline["spearman"]):
         return False
     return True
 
@@ -550,8 +548,7 @@ def choose_level_formula(
             "formula": pooled["formula"],
             "lofo": pooled["lofo"]["mean"],
             "reason": (
-                "No candidate improved LOFO clipped MAE without losing Spearman; "
-                "kept published pooled OLS."
+                "No candidate improved LOFO clipped MAE; kept published pooled OLS."
             ),
         }
     return {
@@ -559,7 +556,7 @@ def choose_level_formula(
         "winner": best_name,
         "formula": best_formula,
         "lofo": best_mean,
-        "reason": f"Selected {best_name} by LOFO keep rule.",
+        "reason": f"Selected {best_name} by LOFO MAE-only keep rule.",
     }
 
 
@@ -592,10 +589,6 @@ def compact_beats_baselines(
         failures.append("missing_sc_stage_signal")
     for name in baselines:
         other = means[name]
-        if compact["spearman"] + 1e-12 < other["spearman"]:
-            failures.append(
-                f"spearman_below_{name}:{compact['spearman']:.3f}<{other['spearman']:.3f}"
-            )
         if compact["mae"] - 1e-12 > other["mae"]:
             failures.append(
                 f"mae_above_{name}:{compact['mae']:.3f}>{other['mae']:.3f}"

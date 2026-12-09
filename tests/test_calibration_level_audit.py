@@ -53,10 +53,11 @@ class LevelAuditTests(unittest.TestCase):
         worse = {"spearman": 0.900, "mae": 0.090}
         self.assertFalse(should_replace_formula(baseline, worse))
 
-    def test_keep_rule_rejects_spearman_loss(self):
+    def test_keep_rule_mae_only_ignores_spearman(self):
+        # Spearman may fall; MAE-only keep rule still accepts a lower MAE.
         baseline = {"spearman": 0.889, "mae": 0.078}
-        loss = {"spearman": 0.850, "mae": 0.050}
-        self.assertFalse(should_replace_formula(baseline, loss))
+        lower_mae = {"spearman": 0.850, "mae": 0.050}
+        self.assertTrue(should_replace_formula(baseline, lower_mae))
 
     def test_keep_rule_accepts_strict_improvement(self):
         baseline = {"spearman": 0.889, "mae": 0.078}

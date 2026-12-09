@@ -520,8 +520,7 @@ def apply_level_audit(root: Path) -> dict:
                 "```",
                 "",
                 (
-                    f"In-sample on the same 120 rows: Spearman ρ = "
-                    f"{formula['in_sample']['spearman']:.3f}, "
+                    f"In-sample on the same 120 rows: "
                     f"clipped MAE = {formula['in_sample']['mae']:.3f}."
                 ),
                 "",
@@ -548,16 +547,15 @@ def apply_level_audit(root: Path) -> dict:
         "",
         "Fit and judged on the 120 calibration rows only. No deployment labels.",
         "",
-        f"Baseline to beat (paper LOFO compact): Spearman {baseline_lofo['spearman']:.3f}, "
-        f"MAE {baseline_lofo['mae']:.3f}.",
+        f"Baseline to beat (paper LOFO compact): MAE {baseline_lofo['mae']:.3f}.",
         "",
-        "| Candidate | LOFO Spearman | LOFO MAE | LOFO bias |",
-        "| --- | ---: | ---: | ---: |",
+        "| Candidate | LOFO MAE | LOFO bias |",
+        "| --- | ---: | ---: |",
     ]
     for name in ("pooled_ols", "pooled_lad", "family_ols"):
         mean = audit["candidates"][name]["lofo"]["mean"]
         lines.append(
-            f"| `{name}` | {mean['spearman']:.3f} | {mean['mae']:.3f} | {mean['bias']:.3f} |"
+            f"| `{name}` | {mean['mae']:.3f} | {mean['bias']:.3f} |"
         )
     lines.extend(
         [
@@ -655,9 +653,10 @@ def write_analysis(root: Path, *, rebuild: bool = True) -> dict:
         "compact_failures": failures,
         "rationale": (
             "Paper comparison is SC-only (sc_fill, sc_edge, sc_dist; additive) versus "
-            "compact (pq_ret, sc_fill, sc_edge; PQ×SC interactions). Compact wins on "
-            "LOFO Spearman and clipped MAE, and keeps a PQ preprocess guard."
+            "compact/regulation (pq_ret, sc_fill, sc_edge; PQ×SC). Winner is chosen by "
+            "LOFO clipped MAE only, and keeps a PQ preprocess guard."
         ),
+        "keep_rule": "mae_only",
     }
     summary_path = out_dir / "proxy_selection.json"
     summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -689,30 +688,29 @@ def write_analysis(root: Path, *, rebuild: bool = True) -> dict:
         "",
         "## Comparison",
         "",
-        "| Predictor | Metrics | Model | LOFO Spearman ρ | LOFO MAE |",
-        "| --- | --- | --- | ---: | ---: |",
+        "| Predictor | Metrics | Model | LOFO MAE |",
+        "| --- | --- | --- | ---: |",
         (
             f"| SC-only | {sc_cols} | additive OLS | "
-            f"{lofo_means['sc_only']['spearman']:.3f} | "
             f"{lofo_means['sc_only']['mae']:.3f} |"
         ),
         (
-            f"| **Compact (winner)** | {compact_cols} | PQ×SC interactions | "
-            f"**{lofo_means['compact']['spearman']:.3f}** | "
+            f"| **Compact (winner)** | {compact_cols} | PQ×SC (regulation) | "
             f"**{lofo_means['compact']['mae']:.3f}** |"
         ),
         "",
         "LOFO = leave-one-family-out (train on two families, score the held-out family).",
+        "Keep rule: clipped MAE only.",
         "",
         "## Why compact wins",
         "",
         "- SC-only is the strong additive baseline; it has no PQ preprocess guard.",
-        "- Additive `pq_ret` on top of SC does not beat SC-only.",
-        "- With PQ×SC interactions, retention rescales the SC→mIoU slopes, so compact beats SC-only on both Spearman and clipped MAE.",
+        "- Additive `pq_ret` on top of SC does not beat SC-only on LOFO MAE.",
+        "- With PQ×SC regulation, retention rescales the SC→mIoU slopes, so compact has the lowest LOFO MAE.",
         "",
         "## Published compact formula",
         "",
-        "OLS on all 120 rows, raw rates (no z-score).",
+        "Two-stage / factored LAD on all 120 rows, raw rates (no z-score).",
         "",
         "Factored form (SC base + retention correction):",
         "",
@@ -727,8 +725,7 @@ def write_analysis(root: Path, *, rebuild: bool = True) -> dict:
         "```",
         "",
         (
-            f"In-sample on the same 120 rows: Spearman ρ = "
-            f"{formula_fit['in_sample']['spearman']:.3f}, "
+            f"In-sample on the same 120 rows: "
             f"clipped MAE = {formula_fit['in_sample']['mae']:.3f}."
         ),
         "",

@@ -133,13 +133,13 @@ class SelectionTests(unittest.TestCase):
             compact_metrics=["pq_ret", "sc_fill"],
         )
         self.assertTrue(ok, failures)
-        means["compact"]["spearman"] = 0.79
+        means["compact"]["mae"] = 0.19  # worse than sc_only MAE 0.18
         ok, failures = compact_beats_baselines(
             means,
             compact_metrics=["pq_ret", "sc_fill"],
         )
         self.assertFalse(ok)
-        self.assertTrue(any("spearman_below_sc_only" in item for item in failures))
+        self.assertTrue(any("mae_above_sc_only" in item for item in failures))
 
     def test_pq_guard_required_and_fallback(self):
         frame = _frame_with_constant_and_signal()

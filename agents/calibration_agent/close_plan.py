@@ -264,7 +264,7 @@ def scan_artifact_contracts(root: Path) -> list[dict]:
             _conflict(
                 "proxy_selection_missing_lofo_means",
                 "`proxy_selection.json` is missing complete `lofo_means` for pq_only/sc_only/full/compact.",
-                ["Persist LOFO Spearman and MAE for every acceptance condition."],
+                ["Persist LOFO MAE for every acceptance condition."],
                 ["Without those means the compact acceptance flag cannot be rechecked."],
             )
         )

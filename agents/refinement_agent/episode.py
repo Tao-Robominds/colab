@@ -77,7 +77,22 @@ def prepare_baseline(
     baseline = tune_root / "baseline"
     if baseline.exists():
         shutil.rmtree(baseline)
-    shutil.copytree(src, baseline)
+    scan = scan_path(root, subset_id)
+    has_stage = (src / "label_map.npy").is_file() or (src / "state.pkl").is_file()
+    if has_stage:
+        shutil.copytree(src, baseline)
+    else:
+        # Stripped deployment tip: rebuild baseline from scan + family pack.
+        run_full_pipeline(
+            root,
+            tune_root,
+            "baseline",
+            params,
+            scan,
+            subset_id,
+            family=family,
+            through_stage=THROUGH_STAGE,
+        )
     # Old stage trees may lack label_map.npy; regenerate via stage 5 only.
     if not (baseline / "label_map.npy").is_file():
         if not (baseline / "state.pkl").is_file():
@@ -90,7 +105,7 @@ def prepare_baseline(
             tmp_name,
             "baseline",
             params,
-            scan_path(root, subset_id),
+            scan,
             subset_id,
             5,
             family=family,
